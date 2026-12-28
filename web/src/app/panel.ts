@@ -61,13 +61,16 @@ import { dayName, shiftName } from './words';
       } @else { <p>Проверяем правила…</p> }
     }`,
   styles: `
-    :host { position: relative; display: grid; gap: 10px; align-content: start; background: var(--card); border-radius: 14px; padding: 18px 20px 22px; max-height: calc(100dvh - 40px); overflow: auto; }
-    .close { position: absolute; right: 10px; top: 8px; font-size: 26px; line-height: 1; padding: 4px 10px; color: var(--soft); }
+    :host { position: relative; animation: slide .28s cubic-bezier(.2, .9, .3, 1); display: grid; gap: 10px; align-content: start; background: var(--card); border-radius: 14px; padding: 18px 20px 22px; max-height: calc(100dvh - 40px); overflow: auto; }
+    .close { position: sticky; top: -8px; justify-self: end; margin: -8px -10px -46px 0; z-index: 1; width: 44px; height: 44px; border-radius: 50%; background: var(--card); font-size: 26px; line-height: 1; color: var(--soft); }
     .head { display: flex; gap: 12px; align-items: center; padding-right: 30px; } .head app-face { width: 46px; height: 46px; }
     h2 { padding-right: 26px; } h3 { font-size: 15px; font-weight: 600; margin-top: 8px; }
+    @keyframes slide { from { transform: translate(var(--from, 40px 0)); opacity: 0; } }
+    @media (prefers-reduced-motion: reduce) { :host { animation: none; } }
+    @media (pointer: coarse) { .seg button, .row button, select, .link { min-height: 42px; } }
     .error { color: var(--bad-text); font-weight: 600; }
     .row { display: flex; gap: 8px; }
-    .need { display: inline-flex; gap: 4px; margin-left: 6px; } .need button { padding: 2px 11px; }
+    .need { display: inline-flex; gap: 4px; margin-left: 6px; } .need button { width: 40px; height: 40px; padding: 0; }
     select { padding: 5px 8px; border: 1.5px solid var(--line); border-radius: 7px; background: var(--card); }
     dl { display: grid; gap: 2px; } dt { font-size: 13px; color: var(--soft); } dd { margin: 0 0 8px; }
     li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 0; border-top: 1px solid var(--line); line-height: 1.25; }

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, ElementRef, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, ElementRef, inject, linkedSignal } from '@angular/core';
 import { Desk } from './desk';
 import { Face } from './face';
 import type { Shift } from './types';
@@ -12,7 +12,7 @@ interface Cell { shift: Shift; class: string; title: string }
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="scroll">
-      <table (keydown)="keys($event)">
+      <table [class.arrive]="desk.arrived()" [class.drawing]="desk.planning()" (keydown)="keys($event)">
         <thead>
           <tr>
             <th scope="col" class="who">Сотрудник</th>
@@ -24,7 +24,7 @@ interface Cell { shift: Shift; class: string; title: string }
           <tbody>
             <tr class="group"><th scope="rowgroup" class="who">{{ g.name }}</th></tr>
             @for (p of g.people; track p.person.id) {
-              <tr [class.chosen]="chosen() === p.person.id">
+              <tr [class.chosen]="chosen() === p.person.id" [style.--p]="$index">
                 <th scope="row" class="who">
                   <button type="button" (click)="desk.pick.set({ kind: 'person', person: p.person.id })">
                     <app-face [id]="p.person.id" [name]="p.person.name" [doctor]="g.id === 'doctors'" />
@@ -33,7 +33,7 @@ interface Cell { shift: Shift; class: string; title: string }
                 </th>
                 @for (c of p.cells; track $index) {
                   <td>
-                    <button type="button" [class]="c.class" [attr.aria-label]="c.title" [title]="c.title" [attr.data-cell]="p.person.id + ':' + $index" (click)="desk.pick.set({ kind: 'cell', person: p.person.id, day: $index })">{{ c.shift === 1 ? 'Д' : c.shift === 2 ? 'Н' : '' }}</button>
+                    <button type="button" [class]="c.class" [style.--d]="$index" [attr.aria-label]="c.title" [title]="c.title" [attr.data-cell]="p.person.id + ':' + $index" [tabIndex]="stop() === p.person.id + ':' + $index ? 0 : -1" (focus)="stop.set(p.person.id + ':' + $index)" (click)="desk.pick.set({ kind: 'cell', person: p.person.id, day: $index })">{{ c.shift === 1 ? 'Д' : c.shift === 2 ? 'Н' : '' }}</button>
                   </td>
                 }
                 @if (!desk.planning()) {
@@ -67,6 +67,8 @@ export class Grid {
       return { number: i + 1, week: weekday(d), weekend: isWeekend(d) };
     });
   });
+  /** Tab stops at one cell only, arrows go over the others. */
+  protected readonly stop = linkedSignal({ source: () => this.desk.now()!.id, computation: () => this.desk.now()!.doc.people[0]!.id + ':0' });
   protected readonly chosen = computed(() => {
     const p = this.desk.pick();
     return p && p.kind !== 'cover' ? p.person : '';
@@ -121,6 +123,15 @@ export class Grid {
       return { id, name: groupName[id] ?? id, people, cover };
     });
   });
+
+  constructor() {
+    // The panel covers a part of the table on small screens: keep the chosen cell in sight.
+    effect(() => {
+      const pick = this.desk.pick();
+      if (pick?.kind !== 'cell') return;
+      setTimeout(() => this.host.nativeElement.querySelector(`[data-cell="${pick.person}:${pick.day}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' }), 50);
+    });
+  }
 
   /** Arrows go over the cells, letters set shifts. */
   protected keys(e: KeyboardEvent): void {

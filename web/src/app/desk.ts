@@ -24,13 +24,14 @@ export class Desk {
   readonly now = signal<Department | null>(null);
   readonly problem = signal('');
   readonly pick = signal<Pick | null>(null);
-  readonly busy = signal(false);
   readonly stage = signal<News['stage'] | null>(null);
   readonly points = signal<Point[]>([]);
   readonly columns = signal(0);
   private readonly draft = signal<Roster | null>(null);
   /** While the calculation goes, its last roster is shown. */
   readonly roster = computed(() => this.draft() ?? this.now()?.doc.roster ?? {});
+  /** A new roster has just come: the cells jump into their places. */
+  readonly arrived = signal(false);
   readonly planning = computed(() => this.stage() !== null);
   private source?: EventSource;
 
@@ -60,10 +61,15 @@ export class Desk {
     await this.open();
   }
 
-  async change(change: Change): Promise<boolean> {
+  /** Edits go one after another: a quick second click waits, it is not lost. */
+  change(change: Change): Promise<boolean> {
+    return (this.last = this.last.then(() => this.send(change)));
+  }
+  private last: Promise<boolean> = Promise.resolve(true);
+
+  private async send(change: Change): Promise<boolean> {
     const d = this.now();
-    if (!d || this.planning() || this.busy()) return false;
-    this.busy.set(true);
+    if (!d || this.planning()) return false;
     this.problem.set('');
     try {
       this.now.set(await ask<Department>(`/${d.id}/edit`, { version: d.version, change }));
@@ -72,8 +78,6 @@ export class Desk {
       this.problem.set((e as Error).message);
       if ((e as Refused).status === 409) this.now.set(await ask<Department>(`/${d.id}`).catch(() => d));
       return false;
-    } finally {
-      this.busy.set(false);
     }
   }
 
@@ -96,7 +100,10 @@ export class Desk {
     if (news.roster) this.draft.set(news.roster);
     if (news.columns) this.columns.set(news.columns);
     if (news.cost !== undefined) this.points.update((p) => [...p, { t: news.seconds!, cost: news.cost!, bound: news.bound! }]);
-    if (news.stage === 'done') void this.finish('');
+    if (news.stage === 'done') void this.finish('').then(() => {
+      this.arrived.set(true);
+      setTimeout(() => this.arrived.set(false), 1600);
+    });
     if (news.stage === 'failed') void this.finish('Расчёт не удался. Попробуйте ещё раз.');
     if (news.stage === 'conflict') void this.finish('График изменили в другом окне, пока шёл расчёт. Показываем новый.');
     if (news.stage === 'impossible') {
