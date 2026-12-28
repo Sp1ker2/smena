@@ -1,22 +1,40 @@
 name: smena
 
+# What a container may do if somebody breaks into it: nothing new gets
+# privileges, no file of the image changes, no fork bomb.
+x-safe: &safe
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  pids_limit: 200
+  restart: unless-stopped
+
 services:
   planner:
+    <<: *safe
     build: planner
     image: smena-planner
     init: true
     environment: { SOLVE_SECONDS: "${SOLVE_SECONDS:-25}", DATA_DIR: /data }
     volumes: [departments:/data]
     healthcheck: { test: ["CMD", "python", "-c", "import urllib.request as r; r.urlopen('http://127.0.0.1:8000/healthz')"], interval: 3s, retries: 30 }
-    restart: unless-stopped
+    networks: [app]
+    mem_limit: 1536m
 
   site:
+    <<: *safe
     build: { context: ., dockerfile: deploy/site.Dockerfile }
     image: smena-site
     ports: ["${LISTEN:-127.0.0.1:8120}:80"]
     depends_on: { planner: { condition: service_healthy } }
     healthcheck: { test: wget -qO- http://127.0.0.1/, interval: 3s, retries: 20 }
-    restart: unless-stopped
+    networks: [edge, app]
+    mem_limit: 128m
+
+networks:
+  edge: # the only one with a door to the outside
+  app: { internal: true }
 
 volumes:
   departments:
