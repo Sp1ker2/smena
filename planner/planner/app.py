@@ -151,6 +151,7 @@ def calendar(id: str, person: str, request: Request):
 
 def _work(task, seconds: float, out) -> None:
     """Runs in its own process: the calculation takes a whole processor."""
+    os.nice(10)  # people who look and edit go before the calculation
     try:
         for news in solve(task, seconds):
             out.put(
