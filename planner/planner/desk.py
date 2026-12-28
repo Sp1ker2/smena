@@ -1,0 +1,219 @@
+"""Everything about a department except making the roster: checks, edits, advice."""
+
+from datetime import date, datetime, timedelta
+
+import numpy as np
+
+from .rules import DAY, HOURS, NIGHT, OFF, days_of, problems, weekends
+from .solve import BIG, CHANGED, WISH, Person, Task, targets
+
+NAMES = {OFF: "выходной", DAY: "день", NIGHT: "ночь"}
+
+
+class Refused(Exception):
+    """The edit makes no sense, the text is for the user."""
+
+
+def first_of(doc: dict) -> date:
+    return date.fromisoformat(doc["first"])
+
+
+def _away(doc: dict) -> dict[tuple[str, int], str]:
+    return {(a["person"], d): a["kind"] for a in doc["absences"] for d in range(a["from"], a["to"] + 1)}
+
+
+def task(doc: dict, repair: bool = False) -> Task:
+    """Tells the solver what we want. A repair changes as little as it can."""
+    first = first_of(doc)
+    days = days_of(first)
+    away, pins = _away(doc), {tuple(p) for p in doc["pins"]}
+    people = []
+    for p in doc["people"]:
+        cost = np.zeros((days, 3))
+        for w in doc["wishes"]:
+            if w["person"] == p["id"]:
+                cost[w["day"]] += WISH
+                cost[w["day"], w["want"]] -= WISH
+        known = (doc["published"] or doc["roster"])[p["id"]]
+        for d in range(days):
+            if repair:
+                cost[d] += 2 * CHANGED
+                cost[d, known[d]] -= 2 * CHANGED
+            if (p["id"], d) in pins:
+                keep = cost[d, doc["roster"][p["id"]][d]]
+                cost[d] = BIG
+                cost[d, doc["roster"][p["id"]][d]] = keep
+            if (p["id"], d) in away:
+                cost[d] = [0, BIG, BIG]
+        people.append(Person(p["id"], p["group"], p["senior"], p["share"], cost))
+    need = {g: np.array([[0, *n] for n in rows]) for g, rows in doc["need"].items()}
+    return Task(first, people, need, doc["seniors"])
+
+
+def review(doc: dict) -> dict:
+    """What the roster looks like now: broken rules, holes, and whether it is fair."""
+    first = first_of(doc)
+    days = days_of(first)
+    away = _away(doc)
+    plan = task(doc)
+    goals = {}
+    for group in doc["need"]:
+        some = [p for p in plan.people if p.group == group]
+        goals |= dict(zip((p.id for p in some), targets(some, plan.need[group], first), strict=True))
+    broken, people = [], []
+    for p in doc["people"]:
+        row = doc["roster"][p["id"]]
+        broken += [{"person": p["id"], "day": x.day, "text": x.text} for x in problems(row, first)]
+        broken += [
+            {"person": p["id"], "day": d, "text": "смена во время отсутствия"}
+            for d in range(days)
+            if row[d] != OFF and (p["id"], d) in away
+        ]
+        mine = [w for w in doc["wishes"] if w["person"] == p["id"]]
+        shifts, nights, rest = goals[p["id"]]
+        old = doc["published"] and doc["published"][p["id"]]
+        people.append(
+            {
+                "id": p["id"],
+                "hours": sum(s != OFF for s in row) * HOURS,
+                "norm": int(shifts * HOURS),
+                "nights": row.count(NIGHT),
+                "fair_nights": round(float(nights), 1),
+                "weekends": weekends(row, first),
+                "fair_weekends": round(float(rest), 1),
+                "wishes": len(mine),
+                "granted": sum(row[w["day"]] == w["want"] for w in mine),
+                "changed": [d for d in range(days) if old and old[d] != row[d]],
+            }
+        )
+    cover = {}
+    for group, need in doc["need"].items():
+        rows = [(p["senior"], doc["roster"][p["id"]]) for p in doc["people"] if p["group"] == group]
+        cover[group] = [
+            [
+                {
+                    "have": sum(row[d] == s for _, row in rows),
+                    "need": need[d][s - 1],
+                    "senior": sum(row[d] == s and senior for senior, row in rows)
+                    >= doc["seniors"].get(group, 0),
+                }
+                for s in (DAY, NIGHT)
+            ]
+            for d in range(days)
+        ]
+    return {"broken": broken, "people": people, "cover": cover}
+
+
+def substitutes(doc: dict, group: str, day: int, shift: int) -> list[dict]:
+    """Who can take a shift, the best first. Others come with the reason why not."""
+    first = first_of(doc)
+    away = _away(doc)
+    about = {p["id"]: p for p in review(doc)["people"]}
+    out = []
+    for p in doc["people"]:
+        if p["group"] != group:
+            continue
+        row = doc["roster"][p["id"]]
+        me = about[p["id"]]
+        why = ""
+        if (p["id"], day) in away:
+            why = "болеет" if away[p["id"], day] == "ill" else "в отпуске"
+        elif row[day] == shift:
+            why = "уже в этой смене"
+        elif row[day] != OFF:
+            why = f"в этот день работает в другую смену ({NAMES[row[day]]})"
+        else:
+            new = [*row[:day], shift, *row[day + 1 :]]
+            before = {x.text for x in problems(row, first)}
+            fresh = [x.text for x in problems(new, first) if x.text not in before]
+            why = fresh[0] if fresh else ""
+        wish = next((w["want"] for w in doc["wishes"] if w["person"] == p["id"] and w["day"] == day), None)
+        over = me["hours"] + HOURS - me["norm"]
+        notes = []
+        if wish is not None:
+            notes.append("сам просил эту смену" if wish == shift else f"просил {NAMES[wish]}")
+        notes.append(f"станет {over:+d} ч к норме" if over else "как раз по норме")
+        score = abs(over) + (24 if wish not in (None, shift) else 0) - (24 if wish == shift else 0)
+        if shift == NIGHT:
+            score += 6 * (me["nights"] - me["fair_nights"])
+        out.append({"person": p["id"], "ok": not why, "why": why, "notes": notes, "score": score})
+    return sorted(out, key=lambda x: (not x["ok"], x["score"]))
+
+
+def edit(doc: dict, change: dict) -> dict:
+    """Returns a changed copy of the document."""
+    first = first_of(doc)
+    days = days_of(first)
+    doc = {**doc}
+    kind = change["kind"]
+    person, day = change.get("person"), change.get("day", 0)
+    if person is not None and person not in doc["roster"]:
+        raise Refused("Такого сотрудника нет")
+    if not 0 <= day < days:
+        raise Refused("Такого дня в этом месяце нет")
+
+    def put(who: str, d: int, shift: int) -> None:
+        row = list(doc["roster"][who])
+        row[d] = shift
+        doc["roster"] = {**doc["roster"], who: row}
+
+    if kind == "shift":
+        put(person, day, change["shift"])
+        doc["pins"] = [p for p in doc["pins"] if p != [person, day]] + [[person, day]]
+    elif kind == "unpin":
+        doc["pins"] = [p for p in doc["pins"] if p != [person, day]]
+    elif kind == "absence":
+        last = change["to"]
+        if not day <= last < days:
+            raise Refused("Конец отсутствия раньше начала или в другом месяце")
+        doc["absences"] = [
+            *doc["absences"],
+            {"person": person, "from": day, "to": last, "kind": change["why"]},
+        ]
+        for d in range(day, last + 1):
+            put(person, d, OFF)
+        doc["pins"] = [p for p in doc["pins"] if not (p[0] == person and day <= p[1] <= last)]
+    elif kind == "return":
+        doc["absences"] = [
+            a for a in doc["absences"] if not (a["person"] == person and a["from"] <= day <= a["to"])
+        ]
+    elif kind == "wish":
+        doc["wishes"] = [w for w in doc["wishes"] if (w["person"], w["day"]) != (person, day)]
+        if change["want"] is not None:
+            doc["wishes"] = [*doc["wishes"], {"person": person, "day": day, "want": change["want"]}]
+    elif kind == "need":
+        if change["group"] not in doc["need"]:
+            raise Refused("Такой группы нет")
+        rows = [list(r) for r in doc["need"][change["group"]]]
+        rows[day][change["shift"] - 1] = change["count"]
+        doc["need"] = {**doc["need"], change["group"]: rows}
+    elif kind == "publish":
+        doc["published"] = {k: list(v) for k, v in doc["roster"].items()}
+        doc["pins"] = []
+    elif kind == "clear":
+        doc["roster"] = {k: [OFF] * days for k in doc["roster"]}
+        doc["pins"], doc["published"], doc["result"] = [], None, None
+    if kind in ("shift", "absence"):
+        doc["result"] = None  # the proof was about another roster
+    return doc
+
+
+def calendar(doc: dict, person: str) -> str:
+    """Shifts of one person for a phone calendar. Hours are local, without a time zone."""
+    first = first_of(doc)
+    published = doc["published"] or doc["roster"]
+    lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//smena//ru", "X-WR-CALNAME:Смены"]
+    for d, shift in enumerate(published[person]):
+        if shift == OFF:
+            continue
+        start = datetime(first.year, first.month, 1, 8 if shift == DAY else 20) + timedelta(days=d)
+        lines += [
+            "BEGIN:VEVENT",
+            f"UID:{person}-{doc['first']}-{d}@smena",
+            f"DTSTAMP:{first:%Y%m%d}T000000Z",
+            f"DTSTART:{start:%Y%m%dT%H%M%S}",
+            f"DTEND:{start + timedelta(hours=HOURS):%Y%m%dT%H%M%S}",
+            f"SUMMARY:{'Дневная' if shift == DAY else 'Ночная'} смена, {doc['name']}",
+            "END:VEVENT",
+        ]
+    return "\r\n".join([*lines, "END:VCALENDAR", ""])
