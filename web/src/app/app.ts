@@ -4,7 +4,7 @@ import { Grid } from './grid';
 import { Panel } from './panel';
 import { Progress } from './progress';
 import { dark, toggleTheme } from './theme';
-import { holes, monthName, plural } from './words';
+import { alone, holes, monthName, plural } from './words';
 
 @Component({
   selector: 'app-root',
@@ -30,6 +30,7 @@ import { holes, monthName, plural } from './words';
           @if (empty()) { График пуст. Нажмите «Составить график» или расставьте смены сами: щёлкните по клетке. }
           @else {
             <b [class.bad]="missing()">{{ missing() ? 'Не хватает людей: ' + missing() + ' ' + places() : 'Все смены закрыты' }}.</b>
+            @if (leaderless(); as n) { <b class="bad">Смен без старшей: {{ n }}.</b> }
             <b [class.bad]="d.review.broken.length">{{ d.review.broken.length ? 'Нарушений правил: ' + d.review.broken.length : 'Правила отдыха соблюдены' }}.</b>
             @if (wishes(); as w) { Выполнено {{ w.done }} из {{ w.all }} просьб. }
           }
@@ -37,7 +38,7 @@ import { holes, monthName, plural } from './words';
         @if (d.doc.result; as r) {
           <details>
             <summary>Насколько хорош этот график: штраф {{ round(r.cost) }}, меньше {{ round(r.bound) }} не бывает</summary>
-            <p>Штраф складывается из всего, что неприятно людям: 100 за нехватку человека в смене, 60 за смену без старшей, 8 за невыполненную просьбу, 9 за каждую смену сверх нормы или меньше неё, а ещё за неравные ночи и выходные и за одиночные рабочие дни@if (r.mode === 'repair') {, 12 за каждое изменение опубликованного графика}. Вторая цифра не оценка, а доказательство: алгоритм показал, что графика дешевле не существует. Расчёт занял {{ round(r.seconds) }} с.</p>
+            <p>Штраф складывается из всего, что неприятно людям: 100 за нехватку человека в смене, 60 за смену без старшей, 8 за невыполненную просьбу, 9 за каждую смену сверх нормы или меньше неё, 1,5 за лишнего человека, а ещё за неравные ночи и выходные и за одиночные рабочие дни@if (r.mode === 'repair') {, 12 за каждое изменение опубликованного графика}. Вторая цифра не оценка, а доказательство: алгоритм показал, что дешевле нельзя, если держать каждого не дальше двух смен от нормы и давать не больше 9 ночей и 5 рабочих выходных. Расчёт занял {{ round(r.seconds) }} с.</p>
           </details>
         }
       }
@@ -61,6 +62,7 @@ export class App {
   protected readonly month = computed(() => monthName(this.desk.now()!.doc.first));
   protected readonly empty = computed(() => Object.values(this.desk.roster()).every((r) => r.every((s) => !s)));
   protected readonly missing = computed(() => holes(this.desk.now()!.review.cover));
+  protected readonly leaderless = computed(() => alone(this.desk.now()!.review.cover));
   protected readonly places = computed(() => plural(this.missing(), 'место', 'места', 'мест'));
   protected readonly same = computed(() => {
     const { published, roster } = this.desk.now()!.doc;

@@ -1,4 +1,4 @@
-import { dayName, holes, isWeekend, dayOf, lines, monthName, plural } from './words';
+import { alone, dayName, holes, isWeekend, dayOf, lines, monthName, plural } from './words';
 
 describe('words', () => {
   it('names days and months', () => {
@@ -11,6 +11,7 @@ describe('words', () => {
   it('counts empty places, extra people do not fill others', () => {
     const c = (have: number, need: number) => ({ have, need, senior: true });
     expect(holes({ a: [[c(1, 3), c(5, 2)]], b: [[c(0, 1), c(1, 1)]] })).toBe(3);
+    expect(alone({ a: [[c(1, 1), { ...c(1, 1), senior: false }]] })).toBe(1);
   });
 
   it('draws the cost above the bound', () => {

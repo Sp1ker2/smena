@@ -24,6 +24,11 @@ export function holes(cover: Record<string, [Cover, Cover][]>): number {
   return Object.values(cover).flat(2).reduce((n, c) => n + Math.max(0, c.need - c.have), 0);
 }
 
+/** Shifts where people are, but no senior among them. */
+export function alone(cover: Record<string, [Cover, Cover][]>): number {
+  return Object.values(cover).flat(2).filter((c) => !c.senior).length;
+}
+
 export interface Point { t: number; cost: number; bound: number }
 /** Lines of the calculation chart: the cost goes down, the proven least goes up. */
 export function lines(points: Point[], width: number, height: number): { cost: string; bound: string; costY: number; boundY: number } {
