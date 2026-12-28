@@ -12,6 +12,7 @@ test('the roster is made, published, and repaired after an illness', async ({ pa
   await planned(page)
   await expect(page.getByText('Правила отдыха соблюдены')).toBeVisible()
   await expect(page.getByText(/меньше \d+ не бывает/)).toBeVisible()
+  await straight(page)
   await page.getByRole('button', { name: 'Опубликовать' }).click()
   await expect(page.getByRole('button', { name: 'Опубликован', exact: true })).toBeDisabled()
 
@@ -46,6 +47,13 @@ test('by hand: rules are checked at once, advice and undo work', async ({ page }
   await page.getByRole('button', { name: 'Отменить' }).click()
   await expect(cell(3)).toHaveText('')
 
+  // Fast typing: no key is lost, even when the server is slow.
+  await page.route('**/edit', async (r) => { await new Promise((ok) => setTimeout(ok, 400)); await r.continue() })
+  await cell(10).focus()
+  for (const key of ['KeyD', 'ArrowRight', 'KeyD', 'ArrowRight', 'KeyN']) await page.keyboard.press(key)
+  for (const [n, letter] of [[10, 'Д'], [11, 'Д'], [12, 'Н']] as const) await expect(cell(n)).toHaveText(letter)
+  await page.unroute('**/edit')
+
   await page.getByRole('button', { name: /днём|день: 0 из/ }).first().click()
   await expect(page.getByRole('heading', { name: 'Кто может выйти' })).toBeVisible()
   await page.getByRole('button', { name: 'Поставить' }).first().click()
@@ -70,11 +78,13 @@ test('two windows: the old one does not overwrite the new one', async ({ page, c
 test('phone: only the table scrolls; the theme is kept', async ({ browser }) => {
   const page = await (await browser.newContext({ viewport: { width: 360, height: 740 }, colorScheme: 'light' })).newPage()
   await page.goto('/')
+  await expect(page.locator('app-days')).toBeVisible()
+  await page.getByRole('button', { name: 'Весь месяц' }).click()
   await page.locator('[data-cell="n9:1"]').click()
   await expect(page.locator('app-panel')).toBeInViewport()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
   await page.getByRole('button', { name: 'Закрыть', exact: true }).click()
-  await page.getByRole('button', { name: 'Тёмная тема' }).click()
+  await page.getByRole('switch', { name: 'Тёмная тема' }).click()
   await page.reload()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
 })
@@ -84,4 +94,52 @@ test('a wrong link says so', async ({ page }) => {
   await expect(page.getByRole('alert')).toContainText('Такого отделения нет')
   await page.getByRole('button', { name: 'Открыть новое отделение' }).click()
   await expect(page.getByRole('heading', { name: 'Кардиология' })).toBeVisible()
+})
+
+const sizes = [[320, 640], [390, 844], [844, 390], [768, 1024], [1024, 768], [1280, 720], [1440, 900], [1920, 1080], [2560, 1440]] as const
+
+/** Cells of a row stand on one line and have one size, on every screen; days are not cut off. */
+async function straight(page: Page) {
+  await expect(page.locator('table.arrive')).toHaveCount(0) // the cells have landed
+  const before = page.viewportSize()!
+  for (const [width, height] of sizes) {
+    await page.setViewportSize({ width, height })
+    if (width < 700) await page.getByRole('button', { name: 'Весь месяц' }).click()
+    for (const open of [false, true]) {
+      if (open) {
+        await page.locator('[data-cell="n9:0"]').click()
+        await expect(page.locator('app-panel')).toBeVisible()
+      }
+      const bad = await page.evaluate((side) => {
+        const out: string[] = []
+        for (const row of document.querySelectorAll('tbody tr:not(.group)')) {
+          // Places in the layout: the cell under the mouse is drawn bigger on purpose.
+          const boxes = [...row.querySelectorAll<HTMLElement>('td > button')].map((b) => ({ top: b.offsetTop, width: b.offsetWidth }))
+          if (new Set(boxes.map((b) => b.top)).size !== 1) out.push(`crooked: ${row.textContent!.slice(0, 20)}`)
+          if (Math.max(...boxes.map((b) => b.width)) - Math.min(...boxes.map((b) => b.width)) > 1) out.push('different widths')
+        }
+        if (document.documentElement.scrollWidth > innerWidth) out.push(`the page is ${document.documentElement.scrollWidth} wide`)
+        const last = [...document.querySelectorAll('tbody tr:nth-child(2) td > button')].at(-1)!.getBoundingClientRect()
+        const edge = side ? document.querySelector('app-panel')!.getBoundingClientRect().left : innerWidth
+        if (innerWidth >= 1280 && last.right > edge) out.push('the last day is cut off')
+        return out
+      }, open)
+      expect(bad, `${width}x${height}${open ? ' with the panel' : ''}`).toEqual([])
+    }
+    await page.keyboard.press('Escape')
+    await expect(page.locator('app-panel')).toHaveCount(0)
+  }
+  await page.setViewportSize(before)
+}
+
+test('a tap beside the open panel only closes it', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Весь месяц' }).click()
+  await page.locator('[data-cell="d1:1"]').click()
+  await expect(page.locator('app-panel')).toBeVisible()
+  const main = (await page.getByRole('button', { name: 'Составить график' }).boundingBox())!
+  await page.mouse.click(main.x + 20, Math.max(5, main.y + 10))
+  await expect(page.locator('app-panel')).toHaveCount(0)
+  await expect(page.locator('app-progress')).toHaveCount(0)
 })
