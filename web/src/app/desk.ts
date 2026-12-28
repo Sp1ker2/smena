@@ -1,0 +1,139 @@
+import { computed, Injectable, signal } from '@angular/core';
+import type { Change, Department, News, Pick, Roster, Substitute } from './types';
+import type { Point } from './words';
+
+class Refused extends Error {
+  constructor(message: string, readonly status = 0) { super(message); }
+}
+
+async function ask<T>(path: string, body?: unknown): Promise<T> {
+  let response: Response;
+  try {
+    response = await fetch(`/api/departments${path}`, body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  } catch {
+    throw new Refused('Нет связи с сервером. Проверьте интернет.');
+  }
+  const data = await response.json().catch(() => null);
+  if (!response.ok || !data) throw new Refused(typeof data?.error === 'string' ? data.error : 'Сервер не ответил. Попробуйте ещё раз.', response.status);
+  return data as T;
+}
+
+/** The department on the screen: what the server has, and the calculation that goes on. */
+@Injectable({ providedIn: 'root' })
+export class Desk {
+  readonly now = signal<Department | null>(null);
+  readonly problem = signal('');
+  readonly pick = signal<Pick | null>(null);
+  readonly busy = signal(false);
+  readonly stage = signal<News['stage'] | null>(null);
+  readonly points = signal<Point[]>([]);
+  readonly columns = signal(0);
+  private readonly draft = signal<Roster | null>(null);
+  /** While the calculation goes, its last roster is shown. */
+  readonly roster = computed(() => this.draft() ?? this.now()?.doc.roster ?? {});
+  readonly planning = computed(() => this.stage() !== null);
+  private source?: EventSource;
+
+  async open(): Promise<void> {
+    this.problem.set('');
+    const link = /^\/d\/([\w-]+)$/.exec(location.pathname)?.[1];
+    const id = link ?? recall();
+    try {
+      this.now.set(await (id ? ask<Department>(`/${id}`) : ask<Department>('', {})));
+    } catch (e) {
+      // An old department was deleted: make a new one, unless somebody gave a link.
+      if ((e as Refused).status === 404 && !link) {
+        remember('');
+        return this.open();
+      }
+      this.problem.set((e as Error).message);
+      return;
+    }
+    remember(this.now()!.id);
+    history.replaceState(null, '', `/d/${this.now()!.id}`);
+  }
+
+  async fresh(): Promise<void> {
+    remember('');
+    history.replaceState(null, '', '/');
+    this.pick.set(null);
+    await this.open();
+  }
+
+  async change(change: Change): Promise<boolean> {
+    const d = this.now();
+    if (!d || this.planning() || this.busy()) return false;
+    this.busy.set(true);
+    this.problem.set('');
+    try {
+      this.now.set(await ask<Department>(`/${d.id}/edit`, { version: d.version, change }));
+      return true;
+    } catch (e) {
+      this.problem.set((e as Error).message);
+      if ((e as Refused).status === 409) this.now.set(await ask<Department>(`/${d.id}`).catch(() => d));
+      return false;
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  plan(mode: 'new' | 'repair'): void {
+    const d = this.now();
+    if (!d || this.planning()) return;
+    this.problem.set('');
+    this.points.set([]);
+    this.columns.set(0);
+    this.stage.set('waiting');
+    const source = (this.source = new EventSource(`/api/departments/${d.id}/plan?mode=${mode}`));
+    source.onmessage = (e) => this.hear(JSON.parse(e.data) as News);
+    source.onerror = () => this.finish('Связь прервалась, расчёт остановлен. Запустите его ещё раз.');
+  }
+
+  stop(): void { this.finish(''); }
+
+  private hear(news: News): void {
+    this.stage.set(news.stage);
+    if (news.roster) this.draft.set(news.roster);
+    if (news.columns) this.columns.set(news.columns);
+    if (news.cost !== undefined) this.points.update((p) => [...p, { t: news.seconds!, cost: news.cost!, bound: news.bound! }]);
+    if (news.stage === 'done') void this.finish('');
+    if (news.stage === 'failed') void this.finish('Расчёт не удался. Попробуйте ещё раз.');
+    if (news.stage === 'conflict') void this.finish('График изменили в другом окне, пока шёл расчёт. Показываем новый.');
+    if (news.stage === 'impossible') {
+      const who = this.now()!.doc.people.find((p) => p.id === news.person)?.name;
+      void this.finish(`Закреплённые вручную смены нарушают правила: ${who}. Снимите часть закреплений.`);
+    }
+  }
+
+  private async finish(problem: string): Promise<void> {
+    this.source?.close();
+    const d = this.now()!;
+    this.problem.set(problem);
+    try {
+      this.now.set(await ask<Department>(`/${d.id}`));
+    } catch (e) {
+      this.problem.set((e as Error).message);
+    }
+    this.draft.set(null);
+    this.stage.set(null);
+  }
+
+  substitutes(group: string, day: number, shift: number): Promise<Substitute[]> {
+    return ask(`/${this.now()!.id}/substitutes?group=${group}&day=${day}&shift=${shift}`);
+  }
+}
+
+function remember(id: string): void {
+  try {
+    localStorage.setItem('smena-department', id);
+  } catch {
+    // Storage is blocked: the address of the page still has the department.
+  }
+}
+function recall(): string {
+  try {
+    return localStorage.getItem('smena-department') ?? '';
+  } catch {
+    return '';
+  }
+}

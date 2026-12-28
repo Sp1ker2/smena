@@ -1,0 +1,42 @@
+.scroll { overflow: auto; max-height: calc(100dvh - 40px); border-radius: 14px; background: var(--card); scrollbar-width: thin; }
+table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 14px; font-variant-numeric: tabular-nums; }
+th { font-weight: 400; color: var(--soft); }
+thead th { position: sticky; top: 0; z-index: 2; background: var(--card); padding: 8px 0 6px; font-size: 11px; line-height: 1.25; min-width: 27px; }
+thead b { display: block; font-size: 14px; font-weight: 600; color: var(--ink); }
+.weekend, .weekend b { color: var(--rest); }
+.who { position: sticky; left: 0; z-index: 1; background: var(--card); text-align: left; padding: 0 10px 0 14px; white-space: nowrap; }
+thead .who { z-index: 3; padding: 8px 14px; font-size: 13px; }
+.who button { display: flex; align-items: center; gap: 9px; padding: 3px 0; color: var(--ink); text-align: left; line-height: 1.12; }
+.who button:hover span { text-decoration: underline; }
+.who small { display: block; font-size: 11px; color: var(--soft); }
+.chosen .who { box-shadow: inset 4px 0 0 var(--accent); }
+.group th { padding: 14px 14px 4px; font-weight: 700; font-size: 16px; color: var(--ink); }
+td { padding: 1px; text-align: center; }
+.cell { width: 100%; min-width: 25px; height: 30px; border-radius: 6px; font-weight: 600; position: relative; background: var(--empty); color: transparent; transition: background-color .25s; }
+.cell.weekend { background: var(--empty-rest); }
+.cell.s1 { background: var(--day); color: var(--on-day); }
+.cell.s2 { background: var(--night); color: var(--on-night); }
+.cell.vacation, .cell.ill { background: repeating-linear-gradient(-45deg, var(--away) 0 4px, transparent 4px 8px); }
+.cell.ill { background: repeating-linear-gradient(-45deg, var(--ill) 0 4px, transparent 4px 8px); }
+.cell:hover, .count:hover { box-shadow: 0 0 0 2px var(--ink); }
+.cell.changed { box-shadow: inset 0 0 0 2px var(--accent); }
+.cell.broken { box-shadow: 0 0 0 2.5px var(--bad); z-index: 1; }
+.picked, .cell.picked { outline: 3px solid var(--ink); outline-offset: 1px; z-index: 1; }
+.pin::after { content: ''; position: absolute; top: 3px; right: 3px; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.pin.s0::after { background: var(--ink); }
+.wish::before, .granted::before { content: '♥'; position: absolute; left: 3px; bottom: 0; font-size: 9px; line-height: 12px; color: var(--ink); }
+.wish.s2::before, .granted.s2::before { color: var(--on-night); }
+.wish.s1::before, .granted.s1::before { color: var(--on-day); }
+.wish::before { content: '♡'; }
+.cover th { padding-block: 2px; font-size: 13px; }
+.count { width: 100%; height: 24px; border-radius: 6px; font-weight: 600; font-size: 13px; color: var(--soft); }
+.count.less { background: var(--bad); color: var(--on-bad); }
+.count.alone { box-shadow: inset 0 0 0 2px var(--bad); }
+.count.more { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--rest); }
+.sum { padding: 0 9px; text-align: right; white-space: nowrap; }
+thead .sum { vertical-align: bottom; text-align: right; padding: 8px 9px 6px; font-size: 12px; }
+.sum small { color: var(--soft); font-size: 12px; }
+.sum.off { color: var(--bad-text); font-weight: 600; }
+tbody:last-child tr:last-child > * { padding-bottom: 12px; }
+@media (max-width: 700px) { .who { padding: 0 6px 0 8px; } .who app-face { display: none; } .who button { white-space: normal; width: 84px; font-size: 13px; } .who small { display: none; } .cell { min-width: 30px; } }
+@media (prefers-reduced-motion: reduce) { .cell { transition: none; } }
