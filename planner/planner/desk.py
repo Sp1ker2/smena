@@ -137,14 +137,17 @@ def substitutes(doc: dict, group: str, day: int, shift: int) -> list[dict]:
         if wish is not None:
             notes.append("сам просил эту смену" if wish == shift else f"просил {NAMES[wish]}")
         notes.append(f"станет {over:+d} ч к норме" if over else "как раз по норме")
-        score = abs(over) + (24 if wish not in (None, shift) else 0) - (24 if wish == shift else 0)
-        if p["senior"] and not led:
+        # Fewer hours than the norm: this person should be asked earlier.
+        score = over + (24 if wish not in (None, shift) else 0) - (24 if wish == shift else 0)
+        leads = p["senior"] and not led
+        if leads:
             notes.insert(0, "старшая смены, её там не хватает")
-            score -= 50
         if shift == NIGHT:
             score += 6 * (me["nights"] - me["fair_nights"])
-        out.append({"person": p["id"], "ok": not why, "why": why, "notes": notes, "score": score})
-    return sorted(out, key=lambda x: (not x["ok"], x["score"]))
+        out.append(
+            {"person": p["id"], "ok": not why, "why": why, "notes": notes, "score": score, "leads": leads}
+        )
+    return sorted(out, key=lambda x: (not x["ok"], not x["leads"], x["score"]))
 
 
 def edit(doc: dict, change: dict) -> dict:

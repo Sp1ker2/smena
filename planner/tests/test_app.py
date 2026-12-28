@@ -61,6 +61,17 @@ def test_substitutes_come_with_reasons():
     assert "другую смену" in found["n11"]["why"] and found["n12"]["why"] == "в отпуске"
     assert found["n13"]["ok"] and "d1" not in found
     assert [x["ok"] for x in desk.substitutes(doc, "nurses", 15, DAY)][0] is True
-    assert next(p for p in doc["people"] if p["id"] == desk.substitutes(doc, "nurses", 15, DAY)[0]["person"])[
-        "senior"
-    ]
+
+
+def test_a_missing_senior_is_asked_first_then_those_with_few_hours():
+    doc = department(web.date(2027, 3, 1))
+    seniors = {p["id"] for p in doc["people"] if p["senior"]}
+    free = [x for x in desk.substitutes(doc, "nurses", 15, DAY) if x["ok"]]
+    count = sum(x["person"] in seniors for x in free)
+    assert count and all(x["person"] in seniors for x in free[:count])
+
+    # With a senior there, only hours and wishes matter.
+    doc = desk.edit(doc, {"kind": "shift", "person": "n9", "day": 15, "shift": DAY})
+    doc = desk.edit(doc, {"kind": "shift", "person": "n14", "day": 2, "shift": DAY})
+    order = [x["person"] for x in desk.substitutes(doc, "nurses", 15, DAY) if x["ok"]]
+    assert order.index("n15") < order.index("n14")
