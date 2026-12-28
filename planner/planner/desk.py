@@ -1,10 +1,11 @@
 """Everything about a department except making the roster: checks, edits, advice."""
 
+from collections import Counter
 from datetime import date, datetime, timedelta
 
 import numpy as np
 
-from .rules import DAY, HOURS, NIGHT, OFF, days_of, problems, weekends
+from .rules import DAY, HOURS, MEMORY, NIGHT, OFF, days_of, month_after, problems, weekends
 from .solve import BIG, CHANGED, WISH, Person, Task, targets
 
 NAMES = {OFF: "выходной", DAY: "день", NIGHT: "ночь"}
@@ -20,6 +21,10 @@ def first_of(doc: dict) -> date:
 
 def _away(doc: dict) -> dict[tuple[str, int], str]:
     return {(a["person"], d): a["kind"] for a in doc["absences"] for d in range(a["from"], a["to"] + 1)}
+
+
+def _before(doc: dict, person: str) -> list[int]:
+    return doc.get("before", {}).get(person, [])
 
 
 def task(doc: dict, repair: bool = False) -> Task:
@@ -45,7 +50,7 @@ def task(doc: dict, repair: bool = False) -> Task:
                 cost[d, doc["roster"][p["id"]][d]] = keep
             if (p["id"], d) in away:
                 cost[d] = [0, BIG, BIG]
-        people.append(Person(p["id"], p["group"], p["senior"], p["share"], cost))
+        people.append(Person(p["id"], p["group"], p["senior"], p["share"], cost, _before(doc, p["id"])))
     need = {g: np.array([[0, *n] for n in rows]) for g, rows in doc["need"].items()}
     return Task(first, people, need, doc["seniors"])
 
@@ -63,7 +68,10 @@ def review(doc: dict) -> dict:
     broken, people = [], []
     for p in doc["people"]:
         row = doc["roster"][p["id"]]
-        broken += [{"person": p["id"], "day": x.day, "text": x.text} for x in problems(row, first)]
+        broken += [
+            {"person": p["id"], "day": x.day, "text": x.text}
+            for x in problems(row, first, _before(doc, p["id"]))
+        ]
         broken += [
             {"person": p["id"], "day": d, "text": "смена во время отсутствия"}
             for d in range(days)
@@ -128,8 +136,9 @@ def substitutes(doc: dict, group: str, day: int, shift: int) -> list[dict]:
             why = f"в этот день работает в другую смену ({NAMES[row[day]]})"
         else:
             new = [*row[:day], shift, *row[day + 1 :]]
-            before = {x.text for x in problems(row, first)}
-            fresh = [x.text for x in problems(new, first) if x.text not in before]
+            before = _before(doc, p["id"])
+            old = {x.text for x in problems(row, first, before)}
+            fresh = [x.text for x in problems(new, first, before) if x.text not in old]
             why = fresh[0] if fresh else ""
         wish = next((w["want"] for w in doc["wishes"] if w["person"] == p["id"] and w["day"] == day), None)
         over = me["hours"] + HOURS - me["norm"]
@@ -203,9 +212,42 @@ def edit(doc: dict, change: dict) -> dict:
     elif kind == "clear":
         doc["roster"] = {k: [OFF] * days for k in doc["roster"]}
         doc["pins"], doc["published"], doc["result"] = [], None, None
+    elif kind == "next":
+        return next_month(doc)
     if kind in ("shift", "absence"):
         doc["result"] = None  # the proof was about another roster
     return doc
+
+
+def next_month(doc: dict) -> dict:
+    """The same people a month later. How they worked in the last days is remembered."""
+    old, first = first_of(doc), month_after(first_of(doc))
+    done = doc["published"] or doc["roster"]
+    if not any(any(row) for row in done.values()):
+        raise Refused("Сначала составьте график на этот месяц")
+    days = days_of(first)
+
+    def usual(rows: list, day: int) -> list:
+        """Most often on this day of the week."""
+        same = (first + timedelta(days=day)).weekday()
+        return list(
+            Counter(
+                tuple(r) for d, r in enumerate(rows) if (old + timedelta(days=d)).weekday() == same
+            ).most_common(1)[0][0]
+        )
+
+    return {
+        **doc,
+        "first": first.isoformat(),
+        "before": {who: row[-MEMORY:] for who, row in done.items()},
+        "need": {g: [usual(rows, d) for d in range(days)] for g, rows in doc["need"].items()},
+        "roster": {who: [OFF] * days for who in doc["roster"]},
+        "absences": [],
+        "wishes": [],
+        "pins": [],
+        "published": None,
+        "result": None,
+    }
 
 
 def calendar(doc: dict, person: str) -> str:

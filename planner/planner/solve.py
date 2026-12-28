@@ -24,7 +24,18 @@ import numpy as np
 from scipy.optimize import Bounds, LinearConstraint, linprog, milp
 from scipy.sparse import csc_matrix, csr_matrix, hstack, identity
 
-from .rules import DAY, MAX_NIGHTS, MAX_WEEKENDS, NIGHT, OFF, days_of, first_state, machine, norm, weekend
+from .rules import (
+    DAY,
+    MAX_NIGHTS,
+    MAX_WEEKENDS,
+    NIGHT,
+    OFF,
+    days_of,
+    first_state,
+    machine,
+    norm,
+    weekend,
+)
 
 # What is bad, and how much.
 MISSING = 100.0  # a person missing in a shift
@@ -47,6 +58,7 @@ class Person:
     share: float = 1.0  # part of the full time
     # (days, 3): what each shift costs for this person, BIG when it is impossible
     cost: np.ndarray = field(default_factory=lambda: np.zeros((31, 3)))
+    before: list[int] = field(default_factory=list)  # shifts at the end of the previous month
 
 
 @dataclass
@@ -94,7 +106,7 @@ class Months:
         self.first, self.people, self.days = first, people, days_of(first)
         states, self.moves, self.weeks = machine()
         self.states = len(states)
-        self.start = states.index(first_state(first))
+        self.start = [states.index(first_state(first, p.before)) for p in people]
         self.lonely = np.zeros((self.states, 3), np.float32)
         for i, s in enumerate(states):
             if s.last != OFF and s.run == 1:
@@ -121,7 +133,7 @@ class Months:
         """Prices are (people, days, 3). Returns costs with the prices, and the months."""
         size = self.shape
         now = np.full((self.states, *size), BIG, np.float32)
-        now[self.start, :, 0, 0, 0] = 0
+        now[self.start, np.arange(len(self.people)), 0, 0, 0] = 0
         monday: dict[int, np.ndarray] = {}  # how states changed between the weeks
         came = np.full((self.days, self.states, *size), -1, np.int8)
         for d in range(self.days):
@@ -176,7 +188,7 @@ class Months:
     def cost(self, person: int, month: np.ndarray) -> float:
         """What a month costs without any prices."""
         states, moves, _ = machine()
-        total, i = 0.0, self.start
+        total, i = 0.0, self.start[person]
         weeks = set()
         for d, shift in enumerate(month):
             total += float(self.people[person].cost[d, shift] + self.lonely[i, shift])

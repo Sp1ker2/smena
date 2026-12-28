@@ -8,7 +8,7 @@ async function planned(page: Page) {
 }
 
 test('the roster is made, published, and repaired after an illness', async ({ page }) => {
-  test.setTimeout(180_000)
+  test.setTimeout(260_000)
   await planned(page)
   await expect(page.getByText('Правила отдыха соблюдены')).toBeVisible()
   await expect(page.getByText(/меньше \d+ не бывает/)).toBeVisible()
@@ -30,6 +30,22 @@ test('the roster is made, published, and repaired after an illness', async ({ pa
   await page.reload()
   await expect(page.locator('.cell').first()).toBeVisible()
   expect(await page.locator('.cell').allInnerTexts()).toEqual(cells)
+
+  // The next month goes on from here: after a night on the last day nobody works in the morning.
+  await page.getByRole('button', { name: 'Опубликовать' }).click()
+  await page.getByRole('button', { name: 'Следующий месяц' }).click()
+  await expect(page.getByText('График пуст')).toContainText('Бледным показан конец прошлого месяца')
+  const tired = page.locator('tr', { has: page.locator('td.past').nth(2).locator('.s2') })
+  const n = await tired.count()
+  expect(n).toBeGreaterThan(0)
+  await tired.first().locator('.cell').first().focus()
+  await page.keyboard.press('KeyD')
+  await expect(page.getByText('Нарушений правил: 1')).toBeVisible()
+  await page.getByRole('button', { name: 'Отменить' }).click()
+  await page.getByRole('button', { name: 'Составить график' }).click()
+  await expect(page.getByText('Правила отдыха соблюдены')).toBeVisible({ timeout: 90_000 })
+  for (const first of await tired.evaluateAll((rows) => rows.map((r) => r.querySelector('.cell')!.textContent))) expect(first).not.toBe('Д')
+  await straight(page)
 })
 
 test('by hand: rules are checked at once, advice and undo work', async ({ page }) => {

@@ -6,7 +6,7 @@ by day: the solver walks over its states, so it cannot even build a bad roster.
 compares the two on random rosters.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, timedelta
 from functools import cache
 
@@ -17,6 +17,7 @@ MAX_NIGHTS_RUN = 2
 MAX_NIGHTS = 9
 MAX_WEEKENDS = 5
 LONG_REST = 42  # hours without work, once a week
+MEMORY = 14  # days of the previous month that still matter: its last week and what was before it
 
 
 @dataclass(frozen=True)
@@ -51,9 +52,34 @@ def new_week(s: State) -> State | None:
     return State(s.last, s.run, s.nights, s.off, s.after, False) if s.rested else None
 
 
-def first_state(first: date) -> State:
-    # A week that is mostly in the previous month was checked there.
-    return State(rested=first.weekday() > 2)
+def first_state(first: date, before: list[int] | None = None) -> State:
+    """How a person comes to the first day; `before` is the end of the previous month."""
+    if not before:
+        # Nothing is known. A week that is mostly in the previous month was checked there.
+        return State(rested=first.weekday() > 2)
+    s = _tired(first, before)
+    return replace(s, rested=True) if too_late(first, s) else s
+
+
+def _tired(first: date, before: list[int]) -> State:
+    s = State()
+    for d, shift in enumerate(before, -len(before)):
+        # That roster may have been broken by hand. Then the person is as tired as can be.
+        s = step(s, shift) or State(shift, MAX_RUN, MAX_NIGHTS_RUN * (shift == NIGHT), 0, OFF, s.rested)
+        if (first.weekday() + d) % 7 == 6:
+            s = replace(s, rested=False)
+    return s
+
+
+def too_late(first: date, s: State) -> bool:
+    """No days off can save the week that the previous month has begun: it is not our mistake."""
+    left = (7 - first.weekday()) % 7
+    if not left:
+        return False
+    states = {s}
+    for _ in range(left):
+        states = {n for x in states for shift in (OFF, DAY, NIGHT) if (n := step(x, shift))}
+    return not any(x.rested for x in states)
 
 
 @cache
@@ -87,8 +113,11 @@ class Problem:
     text: str
 
 
-def problems(row: list[int], first: date) -> list[Problem]:
-    """What is wrong with the shifts of one person."""
+def problems(month: list[int], first: date, before: list[int] | None = None) -> list[Problem]:
+    """What is wrong with the shifts of one person. Days of the previous month have numbers below zero."""
+    before = before or []
+    past = len(before)
+    row = [*before, *month]
     out = []
     hour = [(24 * d + (8 if s == DAY else 20), d) for d, s in enumerate(row) if s != OFF]
     run = nights = 0
@@ -112,17 +141,22 @@ def problems(row: list[int], first: date) -> list[Problem]:
         if b - a >= LONG_REST:
             since = (a + LONG_REST - 3) // 24
             long.append((since, max(since, b // 24 - 1)))
-    for monday in range(-first.weekday(), len(row), 7):
-        if monday + 7 > len(row) or (monday < 0 and first.weekday() > 2):
+    for monday in range(past - first.weekday(), len(row), 7):
+        if monday + 7 > len(row):
+            continue
+        if monday < past and (too_late(first, _tired(first, before)) if before else first.weekday() > 2):
             continue
         if not any(a < monday + 7 and b >= max(0, monday) for a, b in long):
             out.append(Problem(monday + 6, f"за неделю нет {LONG_REST} часов отдыха подряд"))
-    return out
+    return [Problem(p.day - past, p.text) for p in out if p.day >= past]
+
+
+def month_after(first: date) -> date:
+    return (first.replace(day=28) + timedelta(days=4)).replace(day=1)
 
 
 def days_of(first: date) -> int:
-    following = (first.replace(day=28) + timedelta(days=4)).replace(day=1)
-    return (following - first).days
+    return (month_after(first) - first).days
 
 
 def weekend(first: date, day: int) -> bool:

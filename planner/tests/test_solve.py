@@ -93,5 +93,27 @@ def test_impossible_pins_are_named():
         list(solve(desk.task(doc), 5))
 
 
+def test_the_next_month_goes_on_from_the_last_one(ready):
+    doc, _ = ready
+    new = desk.edit(doc, {"kind": "next"})
+    assert new["first"] == "2027-04-01" and len(new["roster"]["d1"]) == 30
+    assert new["before"]["n9"] == doc["roster"]["n9"][-14:]
+    assert new["need"]["nurses"][2] == [3, 2] and new["need"]["nurses"][0] == [4, 2]  # Saturday, Thursday
+    new["roster"] = list(solve(desk.task(new), 8))[-1].roster
+    assert desk.review(new)["broken"] == []
+    late = [p for p, row in doc["roster"].items() if row[-1] == NIGHT]
+    assert late and all(new["roster"][p][0] != DAY for p in late)
+    # The same is known to those who look for a substitute.
+    empty = desk.edit(new, {"kind": "clear"})
+    nurse = next(p for p in late if p.startswith("n"))
+    why = {x["person"]: x["why"] for x in desk.substitutes(empty, "nurses", 0, DAY)}
+    assert why[nurse] == "дневная смена сразу после ночной"
+
+
+def test_there_is_nothing_to_go_on_from():
+    with pytest.raises(desk.Refused, match="Сначала"):
+        desk.edit(department(MARCH), {"kind": "next"})
+
+
 def test_february_has_its_own_length():
     assert days_of(date(2027, 2, 1)) == 28 and len(department(date(2027, 2, 1))["roster"]["d1"]) == 28

@@ -8,7 +8,7 @@ import queue
 import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from datetime import date, timedelta
+from datetime import date
 from pathlib import Path
 from typing import Annotated, Literal
 
@@ -18,6 +18,7 @@ from pydantic import BaseModel, Field
 
 from . import desk
 from .hospital import department
+from .rules import month_after
 from .solve import Impossible, solve
 from .store import Conflict, Store
 
@@ -76,7 +77,7 @@ class Need(BaseModel):
 
 
 class Whole(BaseModel):
-    kind: Literal["publish", "clear", "undo"]
+    kind: Literal["publish", "clear", "undo", "next"]
 
 
 class Edit(BaseModel):
@@ -112,7 +113,7 @@ def healthz():
 @app.post("/api/departments", status_code=201)
 def create(request: Request):
     """A new copy of the example department, for one visitor."""
-    after = (date.today().replace(day=1) + timedelta(days=32)).replace(day=1)
+    after = month_after(date.today())
     store = request.app.state.store
     return view(store, store.create(department(after)))
 

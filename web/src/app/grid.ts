@@ -16,6 +16,7 @@ interface Cell { shift: Shift; class: string; title: string }
         <thead>
           <tr>
             <th scope="col" class="who">Сотрудник</th>
+            @for (d of past(); track $index) { <th scope="col" class="past"><b>{{ d.number }}</b>{{ d.week }}</th> }
             @for (d of days(); track $index) { <th scope="col" [class.weekend]="d.weekend"><b>{{ d.number }}</b>{{ d.week }}</th> }
             <th scope="col" class="sum">Часы</th><th scope="col" class="sum">Ночи</th><th scope="col" class="sum">Выходные</th><th scope="col" class="sum">Просьбы</th>
           </tr>
@@ -31,6 +32,7 @@ interface Cell { shift: Shift; class: string; title: string }
                     <span>{{ p.person.name }}@if (p.person.senior) { <small>старшая смены</small> } @else if (p.person.share < 1) { <small>полставки</small> }</span>
                   </button>
                 </th>
+                @for (c of p.before; track $index) { <td class="past"><i [class]="'s' + c.shift" role="img" [attr.aria-label]="c.title" [title]="c.title">{{ c.shift === 1 ? 'Д' : c.shift === 2 ? 'Н' : '' }}</i></td> }
                 @for (c of p.cells; track $index) {
                   <td>
                     <button type="button" [class]="c.class" [style.--d]="$index" [attr.aria-label]="c.title" [title]="c.title" [attr.data-cell]="p.person.id + ':' + $index" [tabIndex]="stop() === p.person.id + ':' + $index ? 0 : -1" (focus)="stop.set(p.person.id + ':' + $index)" (click)="desk.pick.set({ kind: 'cell', person: p.person.id, day: $index })">{{ c.shift === 1 ? 'Д' : c.shift === 2 ? 'Н' : '' }}</button>
@@ -46,6 +48,7 @@ interface Cell { shift: Shift; class: string; title: string }
             @for (s of g.cover; track s.name) {
               <tr class="cover">
                 <th scope="row" class="who">{{ s.name }}</th>
+                @for (d of past(); track $index) { <td class="past"></td> }
                 @for (c of s.cells; track $index) {
                   <td><button type="button" [class]="c.class" [attr.aria-label]="c.title" [title]="c.title" (click)="desk.pick.set({ kind: 'cover', group: g.id, day: $index, shift: s.shift })">{{ c.have }}</button></td>
                 }
@@ -66,6 +69,11 @@ export class Grid {
       const d = dayOf(doc.first, i);
       return { number: i + 1, week: weekday(d), weekend: isWeekend(d) };
     });
+  });
+  /** The last days of the previous month: rest after them is counted too. */
+  protected readonly past = computed(() => {
+    const doc = this.desk.now()!.doc;
+    return doc.before ? [-3, -2, -1].map((day) => ({ day, number: dayOf(doc.first, day).getDate(), week: weekday(dayOf(doc.first, day)) })) : [];
   });
   /** Tab stops at one cell only, arrows go over the others. */
   protected readonly stop = linkedSignal({ source: () => this.desk.now()!.id, computation: () => this.desk.now()!.doc.people[0]!.id + ':0' });
@@ -106,7 +114,11 @@ export class Grid {
           ].filter(Boolean).join('; ');
           return { shift, class: names.join(' '), title };
         });
-        return { person, about: me, cells, hoursOff: Math.abs(me.hours - me.norm) > 12 };
+        const before = this.past().map(({ day }) => {
+          const shift = doc.before![person.id]?.at(day) ?? 0;
+          return { shift, title: `${person.name}, ${dayName(doc.first, day)}: ${shiftName[shift]}` };
+        });
+        return { person, about: me, before, cells, hoursOff: Math.abs(me.hours - me.norm) > 12 };
       });
       const cover = ([1, 2] as const).map((shift) => ({
         shift,

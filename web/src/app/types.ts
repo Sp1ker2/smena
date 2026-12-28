@@ -9,7 +9,7 @@ export interface Absence { person: string; from: number; to: number; kind: 'ill'
 export interface Wish { person: string; day: number; want: Shift }
 export interface Result { cost: number; bound: number; columns: number; seconds: number; mode: 'new' | 'repair' }
 export interface Doc {
-  name: string; first: string; people: Person[]; need: Record<string, [number, number][]>; seniors: Record<string, number>;
+  name: string; first: string; before?: Roster; people: Person[]; need: Record<string, [number, number][]>; seniors: Record<string, number>;
   absences: Absence[]; wishes: Wish[]; roster: Roster; pins: [string, number][]; published: Roster | null; result: Result | null;
 }
 export interface About {
@@ -30,7 +30,7 @@ export type Change =
   | { kind: 'absence'; person: string; day: number; to: number; why: 'ill' | 'vacation' }
   | { kind: 'wish'; person: string; day: number; want: Shift | null }
   | { kind: 'need'; group: string; day: number; shift: 1 | 2; count: number }
-  | { kind: 'publish' | 'clear' | 'undo' };
+  | { kind: 'publish' | 'clear' | 'undo' | 'next' };
 export type Pick =
   | { kind: 'cell'; person: string; day: number }
   | { kind: 'person'; person: string }

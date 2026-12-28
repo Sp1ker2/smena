@@ -22,7 +22,8 @@ import { alone, holes, monthName, plural } from './words';
           <button type="button" class="link" [disabled]="empty() || desk.planning()" (click)="desk.change({ kind: 'clear' })">Очистить</button>
           <app-sky-switch />
           @if (!empty()) { <button type="button" class="plain" [disabled]="desk.planning() || same()" (click)="desk.change({ kind: 'publish' })">{{ same() ? 'Опубликован' : 'Опубликовать' }}</button> }
-          @if (d.doc.published) { <button type="button" class="main" [disabled]="desk.planning()" (click)="desk.plan('repair')">Закрыть дыры, меняя поменьше</button> }
+          @if (same()) { <button type="button" class="main" [disabled]="desk.planning()" (click)="desk.change({ kind: 'next' })">Следующий месяц</button> }
+          @else if (d.doc.published) { <button type="button" class="main" [disabled]="desk.planning()" (click)="desk.plan('repair')">Закрыть дыры, меняя поменьше</button> }
           @else { <button type="button" class="main" [disabled]="desk.planning()" (click)="desk.plan('new')">{{ empty() ? 'Составить график' : 'Составить заново' }}</button> }
         </div>
       </header>
@@ -30,7 +31,7 @@ import { alone, holes, monthName, plural } from './words';
       @if (desk.problem(); as p) { <p class="problem toast" role="alert">{{ p }} <button type="button" class="link" (click)="desk.problem.set('')">Понятно</button></p> }
       @if (desk.planning()) { <app-progress /> } @else {
         <p class="state" role="status">
-          @if (empty()) { График пуст. Нажмите «Составить график» или расставьте смены сами: щёлкните по клетке. }
+          @if (empty()) { График пуст. Нажмите «Составить график» или расставьте смены сами: щёлкните по клетке.@if (d.doc.before) { Бледным показан конец прошлого месяца: кто работал в последние дни, тот сначала отдохнёт.} }
           @else {
             <b [class.bad]="missing()">{{ missing() ? 'Не хватает людей: ' + missing() + ' ' + places() : 'Все смены закрыты' }}.</b>
             @if (leaderless(); as n) { <b class="bad">Смен без старшей: {{ n }}.</b> }
