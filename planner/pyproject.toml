@@ -1,0 +1,17 @@
+[project]
+name = "planner"
+version = "0.1.0"
+description = "Makes duty rosters for a hospital department"
+requires-python = ">=3.13"
+dependencies = ["fastapi>=0.120", "uvicorn>=0.38", "numpy>=2.3", "scipy>=1.16"]
+
+[dependency-groups]
+dev = ["pytest>=8", "httpx>=0.28", "ruff>=0.14"]
+
+[tool.ruff]
+line-length = 110
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
