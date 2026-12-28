@@ -21,7 +21,7 @@ from .hospital import department
 from .solve import Impossible, solve
 from .store import Conflict, Store
 
-SECONDS = float(os.environ.get("SOLVE_SECONDS", 15))
+SECONDS = float(os.environ.get("SOLVE_SECONDS", 25))
 WORKERS = 2
 processes = multiprocessing.get_context("spawn")
 turn = asyncio.Semaphore(WORKERS)

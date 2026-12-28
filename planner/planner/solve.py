@@ -416,9 +416,13 @@ def solve(task: Task, seconds: float = 20) -> Iterator[News]:
         shown.update({g.people[p].id: [int(s) for s in m] for p, m in months.items()})
 
     parts = []
+    for n, g in enumerate(groups):  # a draft for everybody, then the whole cost only goes down
+        g.start()
+        values[n], part, _ = g.improve()
+        show(g, g.rough(part))
+    yield news("search")
     for n, g in enumerate(groups):
         end = started + seconds * 0.55 * (n + 1) / len(groups)
-        g.start()
         while True:
             values[n], part, better = g.improve()
             show(g, g.rough(part))

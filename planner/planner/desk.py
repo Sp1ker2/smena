@@ -109,6 +109,10 @@ def substitutes(doc: dict, group: str, day: int, shift: int) -> list[dict]:
     first = first_of(doc)
     away = _away(doc)
     about = {p["id"]: p for p in review(doc)["people"]}
+    there = [
+        p["senior"] for p in doc["people"] if p["group"] == group and doc["roster"][p["id"]][day] == shift
+    ]
+    led = sum(there) >= doc["seniors"].get(group, 0)
     out = []
     for p in doc["people"]:
         if p["group"] != group:
@@ -134,6 +138,9 @@ def substitutes(doc: dict, group: str, day: int, shift: int) -> list[dict]:
             notes.append("сам просил эту смену" if wish == shift else f"просил {NAMES[wish]}")
         notes.append(f"станет {over:+d} ч к норме" if over else "как раз по норме")
         score = abs(over) + (24 if wish not in (None, shift) else 0) - (24 if wish == shift else 0)
+        if p["senior"] and not led:
+            notes.insert(0, "старшая смены, её там не хватает")
+            score -= 50
         if shift == NIGHT:
             score += 6 * (me["nights"] - me["fair_nights"])
         out.append({"person": p["id"], "ok": not why, "why": why, "notes": notes, "score": score})

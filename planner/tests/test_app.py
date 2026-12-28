@@ -61,3 +61,6 @@ def test_substitutes_come_with_reasons():
     assert "другую смену" in found["n11"]["why"] and found["n12"]["why"] == "в отпуске"
     assert found["n13"]["ok"] and "d1" not in found
     assert [x["ok"] for x in desk.substitutes(doc, "nurses", 15, DAY)][0] is True
+    assert next(p for p in doc["people"] if p["id"] == desk.substitutes(doc, "nurses", 15, DAY)[0]["person"])[
+        "senior"
+    ]
