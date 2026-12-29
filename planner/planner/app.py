@@ -8,17 +8,16 @@ import queue
 import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from dataclasses import asdict
 from datetime import date
 from pathlib import Path
 from typing import Annotated, Literal
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, PlainTextResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
-from . import desk
-from .hospital import department
-from .rules import month_after
+from . import desk, office
 from .solve import Impossible, solve
 from .store import Conflict, Store
 
@@ -95,7 +94,7 @@ class Edit(BaseModel):
 
 @app.exception_handler(Conflict)
 async def conflict(_: Request, __: Conflict):
-    return JSONResponse({"error": "График уже изменили в другом окне. Показываем новый."}, 409)
+    return JSONResponse({"error": office.CONFLICT}, 409)
 
 
 @app.exception_handler(desk.Refused)
@@ -108,9 +107,9 @@ async def nothing(_: Request, __: KeyError):
     return JSONResponse({"error": "Такого отделения нет или ссылку сменили"}, 404)
 
 
-def view(store: Store, id: str) -> dict:
-    version, doc, undo = store.read(id)
-    return {"id": id, "version": version, "undo": undo, "doc": doc, "review": desk.review(doc)}
+@app.exception_handler(office.Nonsense)
+async def nonsense(_: Request, __: office.Nonsense):
+    return JSONResponse({"detail": "Unprocessable Content"}, 422)
 
 
 @app.get("/healthz")
@@ -120,42 +119,27 @@ def healthz():
 
 @app.post("/api/departments", status_code=201)
 def create(request: Request):
-    """A new copy of the example department, for one visitor."""
-    after = month_after(date.today())
-    store = request.app.state.store
-    return view(store, store.create(department(after)))
+    return office.create(request.app.state.store, date.today())
 
 
 @app.get("/api/departments/{id}")
 def read(id: str, request: Request):
-    return view(request.app.state.store, id)
+    return office.view(request.app.state.store, id)
 
 
 @app.post("/api/departments/{id}/edit")
 def edit(id: str, body: Edit, request: Request):
-    store: Store = request.app.state.store
-    if body.change.kind == "undo":
-        store.undo(id, body.version)
-    else:
-        _, doc, _ = store.read(id)
-        store.write(id, body.version, desk.edit(doc, body.change.model_dump()))
-    return view(store, id)
+    return office.edit(request.app.state.store, id, body.version, body.change.model_dump())
 
 
 @app.get("/api/departments/{id}/substitutes")
 def substitutes(id: str, group: str, day: int, shift: int, request: Request):
-    _, doc, _ = request.app.state.store.read(id)
-    if group not in doc["need"] or shift not in (1, 2) or not 0 <= day < len(doc["need"][group]):
-        raise HTTPException(422)
-    return desk.substitutes(doc, group, day, shift)
+    return office.substitutes(request.app.state.store, id, group, day, shift)
 
 
 @app.get("/api/departments/{id}/swaps")
 def swaps(id: str, person: str, day: int, request: Request):
-    _, doc, _ = request.app.state.store.read(id)
-    if person not in doc["roster"] or not 0 <= day < len(doc["roster"][person]):
-        raise HTTPException(422)
-    return desk.swaps(doc, person, day)
+    return office.swaps(request.app.state.store, id, person, day)
 
 
 class Key(BaseModel):
@@ -170,8 +154,7 @@ def share(id: str, body: Key, request: Request):
 
 @app.get("/api/views/{key}")
 def look(key: str, request: Request):
-    # Without the id of the department: it is the right to edit.
-    return {"id": "", "version": 0, "undo": False, **desk.for_staff(request.app.state.store.by_key(key))}
+    return office.look(request.app.state.store, key)
 
 
 @app.get("/api/views/{key}/people/{person}.ics")
@@ -197,14 +180,16 @@ def staff_table(key: str, request: Request):
 
 
 def excel(doc: dict) -> PlainTextResponse:
-    name = {"Content-Disposition": f'attachment; filename="smena-{doc["first"][:7]}.csv"'}
-    return PlainTextResponse(desk.table(doc), media_type="text/csv", headers=name)
+    return file(*office.table(doc), "text/csv")
 
 
 def ics(doc: dict, person: str) -> PlainTextResponse:
-    doc["roster"][person]  # KeyError: not found
-    name = {"Content-Disposition": 'attachment; filename="smena.ics"'}
-    return PlainTextResponse(desk.calendar(doc, person), media_type="text/calendar", headers=name)
+    return file(*office.calendar(doc, person), "text/calendar")
+
+
+def file(name: str, text: str, kind: str) -> PlainTextResponse:
+    headers = {"Content-Disposition": f'attachment; filename="{name}"'}
+    return PlainTextResponse(text, media_type=kind, headers=headers)
 
 
 def _work(task, seconds: float, out) -> None:
@@ -212,15 +197,7 @@ def _work(task, seconds: float, out) -> None:
     os.nice(10)  # people who look and edit go before the calculation
     try:
         for news in solve(task, seconds):
-            out.put(
-                {
-                    "stage": news.stage,
-                    "roster": news.roster,
-                    "cost": news.cost,
-                    "bound": news.bound,
-                    "columns": news.columns,
-                }
-            )
+            out.put(asdict(news))
     except Impossible as e:
         out.put({"stage": "impossible", "person": str(e)})
     except Exception as e:  # the page must know that nothing will come
@@ -260,14 +237,8 @@ async def plan(id: str, request: Request, mode: Literal["new", "repair"] = "new"
                         if news["stage"] in ("impossible", "failed"):
                             return
                         continue
-                    done = {k: news[k] for k in ("cost", "bound", "columns", "seconds")}
-                    new = {**doc, "roster": news["roster"], "result": {**done, "mode": mode}}
-                    try:
-                        await asyncio.to_thread(store.write, id, version, new)
-                    except Conflict:
-                        yield event({"stage": "conflict"})
-                        return
-                    yield event(news)
+                    saved = await asyncio.to_thread(office.finish, store, id, version, doc, news, mode)
+                    yield event(news if saved else {"stage": "conflict"})
                     return
             finally:  # also when the page is closed
                 worker.kill()
