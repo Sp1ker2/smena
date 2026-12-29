@@ -42,3 +42,12 @@ footer p { flex: 1 1 300px; }
 }
 @media (pointer: coarse) { .tools .link, footer .link, summary { min-height: 42px; } }
 @media (prefers-reduced-motion: reduce) { .toast { animation: none; } }
+.take { display: flex; flex-wrap: wrap; gap: 6px 22px; }
+@media (pointer: coarse) { .take > * { min-height: 42px; display: flex; align-items: center; } }
+/* On paper: the name of the department and the whole month on one sheet. */
+@media print {
+  :host { display: block; padding: 0; max-width: none; }
+  header, .toast, .state, details, .views, .take, footer, app-progress, app-days, .backdrop, app-panel, .private { display: none !important; }
+  .work { display: block; } .unseen { display: block; }
+  .legend { margin-top: 3mm; font-size: 8pt; gap: 1mm 4mm; } .legend i { width: 5mm; height: 4mm; font-size: 7pt; margin-right: 1.5mm; }
+}

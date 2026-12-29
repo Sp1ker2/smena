@@ -55,8 +55,10 @@ import { alone, holes, monthName, plural } from './words';
       <div class="work" [class.open]="panel()"><div class="views" role="group" aria-label="Вид"><button type="button" [attr.aria-pressed]="!table()" (click)="table.set(false)">По дням</button><button type="button" [attr.aria-pressed]="table()" (click)="table.set(true)">Весь месяц</button></div>
         <app-grid [class.unseen]="!table()" /><app-days [class.unseen]="table()" />@if (panel()) { <button type="button" class="backdrop" tabindex="-1" aria-label="Закрыть панель" (click)="close()"></button><app-panel /> }</div>
 
+      @if (!empty()) { <p class="take"><button type="button" class="link" [disabled]="desk.planning()" (click)="print()">Распечатать</button><a [href]="'/api/' + desk.path() + '/table.csv'" download>Таблица для Excel</a></p> }
+
       <ul class="legend" aria-label="Обозначения">
-        <li><i class="day">Д</i>день, 8–20</li><li><i class="night">Н</i>ночь, 20–8</li>@if (!desk.viewer()) { <li><i class="away"></i>отпуск</li><li><i class="ill"></i>болеет</li><li><i>♥</i>просьба выполнена</li><li><i>♡</i>не выполнена</li><li><i class="new"></i>изменено после публикации</li><li><i class="broken"></i>нарушено правило</li> }<li><i class="less">1</i>не хватает людей</li><li><i class="alone">2</i>нет старшей</li><li><i class="more">3</i>людей больше, чем нужно</li>@if (!desk.viewer()) { <li><i class="day pinned">Д</i>закреплено вручную</li> }
+        <li><i class="day">Д</i>день, 8–20</li><li><i class="night">Н</i>ночь, 20–8</li>@if (!desk.viewer()) { <li><i class="away"></i>отпуск</li><li class="private"><i class="ill"></i>болеет</li><li class="private"><i>♥</i>просьба выполнена</li><li class="private"><i>♡</i>не выполнена</li><li class="private"><i class="new"></i>изменено после публикации</li><li class="private"><i class="broken"></i>нарушено правило</li> }<li><i class="less">1</i>не хватает людей</li><li><i class="alone">2</i>нет старшей</li><li><i class="more">3</i>людей больше, чем нужно</li>@if (!desk.viewer()) { <li class="private"><i class="day pinned">Д</i>закреплено вручную</li> }
       </ul>
       <footer class="soft"><p>Люди и отделение придуманы. {{ desk.viewer() ? 'График меняет только старшая.' : 'Это ваша личная копия: можно менять всё.' }}</p>@if (!desk.viewer()) { <button type="button" class="link" [disabled]="desk.planning()" (click)="desk.fresh()">Начать с новой копии</button> } <a href="https://github.com/Sp1ker2/smena">Как это сделано</a></footer>
     } @else if (desk.problem()) {
@@ -85,6 +87,11 @@ export class App {
   });
 
   constructor() { void this.desk.open(); }
+
+  protected print(): void {
+    this.desk.pick.set(null);
+    setTimeout(() => print()); // when the panel has gone
+  }
 
   protected close(): void {
     const pick = this.desk.pick();

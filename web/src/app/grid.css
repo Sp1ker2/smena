@@ -66,3 +66,16 @@ tbody:last-child tr:last-child > * { padding-bottom: 12px; }
 }
 @media (pointer: coarse) { .cell { min-width: 40px; height: 40px; } .count { height: 40px; } thead th { min-width: 42px; } .who button { min-height: 40px; } }
 @media (prefers-reduced-motion: reduce) { .cell, .arrive .cell { transition: none; animation: none; } }
+@media print {
+  .scroll { overflow: visible; max-height: none; border-radius: 0; container-type: normal; }
+  table { font-size: 7.5pt; } thead th, .who { position: static; } thead th { min-width: 0; font-size: 6pt; padding: 0 0 1mm; } thead b { font-size: 7.5pt; }
+  thead { display: table-header-group; } tr { break-inside: avoid; }
+  .who { padding: 0 2mm 0 0; } .who app-face, .who small { display: none; } .who button { padding: 0; min-height: 0; width: auto; max-width: none; white-space: nowrap; font-size: 7.5pt; }
+  .group th { padding: 2mm 0 .5mm; font-size: 9pt; } td { padding: .2mm; }
+  .cell, .past i { height: 4.4mm; min-width: 0; border-radius: 1mm; font-size: 7.5pt; } .count { height: 3.6mm; font-size: 7pt; } .cover th { font-size: 7pt; padding-block: 0; }
+  .picked, .cell.picked { outline: none; } .sum, .rest { display: table-cell; padding: 0 0 0 2mm; }
+  /* The sheet hangs on a wall: who asked for what and who is ill is nobody's business. */
+  .private, .wish::before, .granted::before, .pin::after { display: none; } .cell.changed, .cell.broken { box-shadow: none; }
+  .cell.ill { background: repeating-linear-gradient(-45deg, var(--away) 0 4px, transparent 4px 8px); }
+  .sum small { font-size: 6pt; } thead .sum { font-size: 6pt; padding: 0 0 1mm 2mm; }
+}

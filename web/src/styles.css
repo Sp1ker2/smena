@@ -48,3 +48,10 @@ a { color: inherit; }
 .seg button:hover { background: var(--empty-rest); }
 .seg button[aria-pressed='true'] { background: var(--ink); color: var(--back); font-weight: 600; }
 .problem { padding: 12px 18px; border-radius: 10px; background: light-dark(#ffdfe2, #57202f); }
+
+/* On paper there is no night, and colours of the shifts are needed: they tell a day from a night at once. */
+@page { size: A4 landscape; margin: 8mm; }
+@media print {
+  :root, :root[data-theme] { color-scheme: light; --back: #fff; }
+  * { print-color-adjust: exact; -webkit-print-color-adjust: exact; animation: none !important; transition: none !important; }
+}

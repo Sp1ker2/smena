@@ -53,6 +53,7 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
     @keyframes siren { 50% { fill: #e8455a; } }
     @keyframes twinkle { 50% { opacity: .25; } }
     @media (max-width: 43.74em) { div { max-width: none; padding-bottom: 168px; } svg { width: 873px; height: 160px; top: auto; left: auto; } }
+    @media print { :host { min-height: 0; background: none; border-radius: 0; } svg { display: none; } div { max-width: none; padding: 0 0 3mm; font-size: 9pt; } :host ::ng-deep h1 { font-size: 15pt; margin-bottom: 1mm; } }
     @media (prefers-reduced-motion: reduce) { * { animation: none !important; } .car { transform: translateX(640px); } }`,
 })
 export class Scene {

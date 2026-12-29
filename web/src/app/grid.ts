@@ -18,7 +18,7 @@ interface Cell { shift: Shift; class: string; title: string }
             <th scope="col" class="who">Сотрудник</th>
             @for (d of past(); track $index) { <th scope="col" class="past"><b>{{ d.number }}</b>{{ d.week }}</th> }
             @for (d of days(); track $index) { <th scope="col" [class.weekend]="d.weekend"><b>{{ d.number }}</b>{{ d.week }}</th> }
-            <th scope="col" class="sum">Часы</th><th scope="col" class="sum rest">Ночи</th><th scope="col" class="sum rest">Выходные</th>@if (!desk.viewer()) { <th scope="col" class="sum rest">Просьбы</th> }
+            <th scope="col" class="sum">Часы</th><th scope="col" class="sum rest">Ночи</th><th scope="col" class="sum rest">Выходные</th>@if (!desk.viewer()) { <th scope="col" class="sum rest private">Просьбы</th> }
           </tr>
         </thead>
         @for (g of groups(); track g.id) {
@@ -41,7 +41,7 @@ interface Cell { shift: Shift; class: string; title: string }
                 @if (!desk.planning()) {
                   <td class="sum" [class.off]="p.hoursOff">{{ p.about.hours }}<small> из {{ p.about.norm }}</small></td>
                   <td class="sum rest">{{ p.about.nights }}</td><td class="sum rest">{{ p.about.weekends }}</td>
-                  @if (!desk.viewer()) { <td class="sum rest">@if (p.about.wishes) { {{ p.about.granted }}<small> из {{ p.about.wishes }}</small> }</td> }
+                  @if (!desk.viewer()) { <td class="sum rest private">@if (p.about.wishes) { {{ p.about.granted }}<small> из {{ p.about.wishes }}</small> }</td> }
                 }
               </tr>
             }
