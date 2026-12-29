@@ -21,7 +21,7 @@ from dataclasses import dataclass, field
 from datetime import date
 
 import numpy as np
-from scipy.optimize import Bounds, LinearConstraint, linprog, milp
+from scipy.optimize import linprog
 from scipy.sparse import csc_matrix, csr_matrix, hstack, identity
 
 from .rules import (
@@ -336,20 +336,24 @@ class Group:
                 return value, parts, True
         return value, parts, False
 
-    def dive(self, parts: np.ndarray) -> dict[int, np.ndarray]:
-        """Makes more months around a nearly whole solution: gives months one by one, others adapt."""
-        whole = self.columns
+    def dive(self, parts: np.ndarray, r: np.random.Generator | None = None) -> dict[int, np.ndarray]:
+        """Makes a whole solution of parts: gives months to a few people, others adapt, and so on.
+
+        With some chance in the order every dive ends in another place.
+        """
+        ready, known = self.columns, set(self.known)
+        whole = list(ready)
         fixed: dict[int, np.ndarray] = {}
-        while len(fixed) < len(self.people):
-            left = [(x, c) for x, c in zip(parts, self.columns, strict=False) if c[0] not in fixed]
-            if not left:
-                break
-            for x, (p, month, _) in sorted(left, key=lambda v: -v[0])[
-                : max(1, len(left) and len(self.people) // 5)
-            ]:
-                if x > 0.05:
-                    fixed.setdefault(p, month)
-            if not any(p in fixed for _, (p, _, _) in left):
+        while True:
+            luck = 1 + 0.7 * r.random(len(parts)) if r else np.ones(len(parts))
+            # Months made after these parts were counted are at the end of the list and have no part.
+            left = [(x, c) for x, c in zip(parts * luck, self.columns, strict=False) if x > 1e-6]
+            some = 0
+            for _, (p, month, _) in sorted(left, key=lambda v: -v[0]):
+                if p not in fixed and some < max(1, len(self.people) // 5):
+                    fixed[p] = month
+                    some += 1
+            if len(fixed) == len(self.people):
                 break
             self.columns = [c for c in whole if c[0] not in fixed or c[1] is fixed[c[0]]]
             for _ in range(3):
@@ -359,27 +363,8 @@ class Group:
                     if p not in fixed and costs[p] - person[p] < -1e-3 and self.add(p, months[p]):
                         whole.append(self.columns[-1])
             parts = self.prices()[3]
-        self.columns = whole
-        return self.rough(parts) | fixed
-
-    def choose(self, seconds: float) -> tuple[float, dict[int, np.ndarray]]:
-        """Takes one whole month for every person."""
-        a, cost, right = self._matrix(self.columns)
-        shifts, n = len(self.need), len(self.columns)
-        upper = np.full(a.shape[0], np.inf)
-        upper[:shifts], upper[2 * shifts :] = right[:shifts], 1
-        whole = np.zeros(a.shape[1])
-        whole[:n] = 1
-        answer = milp(
-            cost,
-            constraints=LinearConstraint(a, right, upper),
-            integrality=whole,
-            bounds=Bounds(0, np.r_[np.ones(n), np.full(a.shape[1] - n, np.inf)]),
-            options={"time_limit": seconds, "mip_rel_gap": 0.002},
-        )
-        if answer.x is None:
-            return np.inf, self.rough(cost[:n] * 0)
-        return answer.fun, {c[0]: c[1] for c, x in zip(self.columns, answer.x, strict=False) if x > 0.5}
+        self.columns, self.known = ready, known  # the next dive must not go the same way
+        return fixed
 
     def value(self, months: dict[int, np.ndarray]) -> float:
         """What a whole roster costs."""
@@ -424,25 +409,6 @@ class Group:
             months[best] = better[best]
             self.add(best, better[best])
         return months
-
-    def again(self, months: dict[int, np.ndarray], free: list[int]) -> dict[int, np.ndarray]:
-        """Makes new months for a few people together, the others stay."""
-        whole = self.columns
-        self.columns = [c for c in whole if c[0] in free] + [
-            (p, m, self.months.cost(p, m)) for p, m in months.items() if p not in free
-        ]
-        # The months they have now must be there, so it cannot get worse.
-        self.columns += [(p, months[p], self.months.cost(p, months[p])) for p in free]
-        for _ in range(6):
-            _, worth, person, _ = self.prices()
-            costs, new = self.months.best(self.base - worth)
-            fresh = [p for p in free if costs[p] - person[p] < -1e-3 and self.add(p, new[p])]
-            whole += self.columns[len(self.columns) - len(fresh) :] if fresh else []
-            if not fresh:
-                break
-        found = self.choose(0.8)[1]
-        self.columns = whole
-        return found if len(found) == len(months) else months
 
     def alone(self) -> dict[int, np.ndarray]:
         """The best month for each person, as if there were no others."""
@@ -490,19 +456,19 @@ def solve(task: Task, seconds: float = 20) -> Iterator[News]:
         parts.append(g.prices()[3])
     r = np.random.default_rng(1)
     for n, g in enumerate(groups):
-        end = time.monotonic() + max(2.0, (started + seconds - time.monotonic()) / (len(groups) - n))
-        months = g.settle(g.dive(parts[n]))
+        # The more people, the more ways to try.
+        part = len(g.people) / sum(len(x.people) for x in groups[n:])
+        end = time.monotonic() + max(1.0, (started + seconds - time.monotonic()) * part)
+        # Another way to begin: everybody has the best month for themselves, then the holes are closed.
+        # When somebody falls ill, that is the roster people know, so little has to change.
+        months = min((g.settle(m) for m in (g.dive(parts[n]), g.alone())), key=g.value)
         values[n] = g.value(months)
         show(g, months)
         yield news("choose")
         while values[n] - g.bound > 0.01 * values[n] and time.monotonic() < end:
-            size = min(len(g.people), int(r.integers(4, 7)))
-            free = {int(p) for p in r.choice(len(g.people), size, replace=False)}
-            if g.seniors and r.random() < 0.4:  # there are few of them, so they depend on each other most
-                free = {int(p) for p in np.flatnonzero(g.senior)[:7]} | set(list(free)[:1])
-            new = g.again(months, sorted(free))
+            new = g.settle(g.dive(parts[n], r))
             if (cost := g.value(new)) < values[n] - 0.01:
-                values[n], months = cost, new
-                show(g, months)
-                yield news("choose")
+                values[n] = cost
+                show(g, new)
+            yield news("choose")
     yield news("done")
