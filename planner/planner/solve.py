@@ -17,58 +17,29 @@ months are chosen from the known ones, and we know how far that is from the boun
 
 import time
 from collections.abc import Iterator
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import date
 
 import numpy as np
 from scipy.optimize import linprog
 from scipy.sparse import csc_matrix, csr_matrix, hstack, identity
 
-from .rules import (
-    DAY,
-    MAX_NIGHTS,
-    MAX_WEEKENDS,
-    NIGHT,
-    OFF,
-    days_of,
-    first_state,
-    machine,
-    norm,
-    weekend,
+from .goals import (
+    BIG,
+    EXTRA,
+    HOURS_OFF,
+    LONELY,
+    MISSING,
+    NIGHTS_OFF,
+    NO_SENIOR,
+    WEEKENDS_OFF,
+    Person,
+    Task,
+    targets,
 )
-
-# What is bad, and how much.
-MISSING = 100.0  # a person missing in a shift
-NO_SENIOR = 60.0  # a shift without a senior
-EXTRA = 1.5  # an extra person
-WISH = 8.0  # a wish that is not fulfilled
-CHANGED = 6.0  # a change in a roster that people already know
-HOURS_OFF = 9.0  # a shift more or less than the norm
-NIGHTS_OFF = 1.2  # (nights - fair share) squared
-WEEKENDS_OFF = 1.6
-LONELY = 1.0  # a single working day or a single day off
-BIG = 1e6
+from .rules import DAY, MAX_NIGHTS, MAX_WEEKENDS, NIGHT, OFF, days_of, first_state, machine
 
 KEEP = 0.5  # how much of the best prices stays in the next ones
-
-
-@dataclass
-class Person:
-    id: str
-    group: str  # people of one group replace each other
-    senior: bool = False
-    share: float = 1.0  # part of the full time
-    # (days, 3): what each shift costs for this person, BIG when it is impossible
-    cost: np.ndarray = field(default_factory=lambda: np.zeros((31, 3)))
-    before: list[int] = field(default_factory=list)  # shifts at the end of the previous month
-
-
-@dataclass
-class Task:
-    first: date
-    people: list[Person]
-    need: dict[str, np.ndarray]  # group → (days, 3) people needed
-    seniors: dict[str, int]  # group → seniors in every shift
 
 
 @dataclass
@@ -80,21 +51,6 @@ class News:
     cost: float
     bound: float
     columns: int
-
-
-def targets(people: list[Person], need: np.ndarray, first: date) -> list[tuple[float, float, float]]:
-    """A fair number of shifts, nights and weekends for everybody."""
-    days = days_of(first)
-    shares = np.array([p.share for p in people])
-    free = np.array([np.mean(p.cost[:days, 1:].min(axis=1) < BIG) for p in people])
-    # Days of vacation and illness make the norm smaller, like the law says.
-    part = shares * free
-    total = max(part.sum(), 1e-9)
-    nights = need[:days, NIGHT].sum() * part / total
-    week = np.array([need[d, 1:].sum() for d in range(days) if weekend(first, d)]).sum() / 1.7 * part / total
-    return [
-        (round(norm(first) * p), n, min(w, MAX_WEEKENDS)) for p, n, w in zip(part, nights, week, strict=True)
-    ]
 
 
 class Impossible(Exception):

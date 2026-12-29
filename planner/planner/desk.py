@@ -7,8 +7,8 @@ from datetime import date, datetime, timedelta
 
 import numpy as np
 
+from .goals import BIG, CHANGED, WISH, Person, Task, targets
 from .rules import DAY, HOURS, MEMORY, NIGHT, OFF, days_of, month_after, problems, weekends
-from .solve import BIG, CHANGED, WISH, Person, Task, targets
 
 NAMES = {OFF: "выходной", DAY: "день", NIGHT: "ночь"}
 

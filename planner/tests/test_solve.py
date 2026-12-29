@@ -4,9 +4,10 @@ import numpy as np
 import pytest
 
 from planner import desk
+from planner.goals import BIG, Person, targets
 from planner.hospital import department
 from planner.rules import DAY, NIGHT, OFF, days_of, problems
-from planner.solve import BIG, Group, Impossible, Months, Person, solve, targets
+from planner.solve import Group, Impossible, Months, solve
 
 MARCH = date(2027, 3, 1)
 
