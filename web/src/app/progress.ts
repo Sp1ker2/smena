@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { Desk } from './desk';
+import { ONLY_HERE } from './share';
 import { lines } from './words';
 
 @Component({
@@ -38,8 +39,9 @@ import { lines } from './words';
 })
 export class Progress {
   protected readonly desk = inject(Desk);
+  private readonly here = inject(ONLY_HERE); // no server, so no queue
   protected readonly last = computed(() => this.desk.points().at(-1));
   protected readonly chart = computed(() => lines(this.desk.points(), 300, 80));
-  protected readonly title = computed(() => ({ waiting: 'Ждём свободный процессор', search: 'Ищем удачные месяцы для каждого', choose: 'Собираем из них общий график' } as Record<string, string>)[this.desk.stage() ?? ''] ?? 'Готово');
+  protected readonly title = computed(() => ({ waiting: this.here ? 'Готовимся к расчёту' : 'Ждём свободный процессор', search: 'Ищем удачные месяцы для каждого', choose: 'Собираем из них общий график' } as Record<string, string>)[this.desk.stage() ?? ''] ?? 'Готово');
   protected readonly round = Math.round;
 }

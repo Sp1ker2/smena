@@ -28,6 +28,7 @@ import { inside } from './inside';
     progress::-webkit-progress-bar { background: color-mix(in srgb, var(--back) 25%, transparent); }
     progress::-webkit-progress-value { background: var(--day); }
     progress::-moz-progress-bar { background: var(--day); }
+    @media (max-width: 400px) { small { display: none; } }
     @media (prefers-reduced-motion: reduce) { .wait { animation: none; } }
     @media print { .where, .wait { display: none; } }`,
 })

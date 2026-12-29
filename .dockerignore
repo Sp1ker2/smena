@@ -6,3 +6,4 @@ cache
 e2e
 docs
 **/.angular
+web/src/page/built
