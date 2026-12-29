@@ -11,7 +11,7 @@ import { dayName, dayOf, groupName, isWeekend, weekday } from './words';
   template: `
     <div class="strip" role="group" aria-label="День">
       @for (d of days(); track d.day) {
-        <button type="button" [class.weekend]="d.weekend" [class.hole]="d.hole" [attr.aria-pressed]="d.day === day()" [attr.aria-label]="d.name + (d.hole ? ', бракує людей' : '')" (click)="day.set(d.day)"><small>{{ d.week }}</small>{{ d.day + 1 }}</button>
+        <button type="button" [class.weekend]="d.weekend" [class.hole]="d.hole" [attr.aria-pressed]="d.day === day()" [attr.aria-label]="d.name + (d.hole ? ', бракує людей' : '')" (click)="day.set(d.day)"><small>{{ d.week }}</small>{{ ' ' + (d.day + 1) }}</button>
       }
     </div>
     <h2>{{ name() }}</h2>
