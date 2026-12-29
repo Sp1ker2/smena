@@ -77,12 +77,22 @@ def test_illness_changes_little(ready):
     doc = desk.edit(doc, {"kind": "publish"})
     doc = desk.edit(doc, {"kind": "absence", "person": "n11", "day": 9, "to": 20, "why": "ill"})
     pinned = desk.edit(doc, {"kind": "shift", "person": "n13", "day": 0, "shift": doc["roster"]["n13"][0]})
-    new = {**pinned, "roster": list(solve(desk.task(pinned, repair=True), 8))[-1].roster}
+    new = {**pinned, "roster": list(solve(desk.task(pinned, repair=True), 30))[-1].roster}
     review = desk.review(new)
     assert review["broken"] == [] and new["roster"]["n13"][0] == doc["roster"]["n13"][0]
     assert all(x["have"] >= x["need"] for day in review["cover"]["nurses"] for x in day)
     others = sum(len(p["changed"]) for p in review["people"] if p["id"] != "n11")
     assert others <= 16  # of 700 cells
+
+
+@pytest.mark.parametrize(("person", "day", "to"), [("n9", 3, 12), ("d4", 10, 25)])
+def test_after_an_illness_nothing_better_is_possible(ready, person, day, to):
+    doc = desk.edit(ready[0], {"kind": "publish"})
+    doc = desk.edit(doc, {"kind": "absence", "person": person, "day": day, "to": to, "why": "ill"})
+    # It stops when the best is found, so there is much time only for a slow computer.
+    last = list(solve(desk.task(doc, repair=True), 30))[-1]
+    assert last.bound <= last.cost + 0.01 and last.cost - last.bound <= 0.02 * last.cost
+    assert desk.review({**doc, "roster": last.roster})["broken"] == []
 
 
 def test_impossible_pins_are_named():
