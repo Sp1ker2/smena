@@ -7,7 +7,7 @@ from .hospital import department
 from .rules import month_after
 from .store import Conflict, Store
 
-CONFLICT = "График уже изменили в другом окне. Показываем новый."
+CONFLICT = "Графік уже змінили в іншому вікні. Показуємо новий."
 
 
 class Nonsense(Exception):

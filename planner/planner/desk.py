@@ -10,7 +10,7 @@ import numpy as np
 from .goals import BIG, CHANGED, WISH, Person, Task, targets
 from .rules import DAY, HOURS, MEMORY, NIGHT, OFF, days_of, month_after, problems, weekends
 
-NAMES = {OFF: "выходной", DAY: "день", NIGHT: "ночь"}
+NAMES = {OFF: "вихідний", DAY: "день", NIGHT: "ніч"}
 
 
 class Refused(Exception):
@@ -75,7 +75,7 @@ def review(doc: dict) -> dict:
             for x in problems(row, first, _before(doc, p["id"]))
         ]
         broken += [
-            {"person": p["id"], "day": d, "text": "смена во время отсутствия"}
+            {"person": p["id"], "day": d, "text": "зміна під час відсутності"}
             for d in range(days)
             if row[d] != OFF and (p["id"], d) in away
         ]
@@ -131,11 +131,11 @@ def substitutes(doc: dict, group: str, day: int, shift: int) -> list[dict]:
         me = about[p["id"]]
         why = ""
         if (p["id"], day) in away:
-            why = "болеет" if away[p["id"], day] == "ill" else "в отпуске"
+            why = "хворіє" if away[p["id"], day] == "ill" else "у відпустці"
         elif row[day] == shift:
-            why = "уже в этой смене"
+            why = "уже в цій зміні"
         elif row[day] != OFF:
-            why = f"в этот день работает в другую смену ({NAMES[row[day]]})"
+            why = f"цього дня працює в іншу зміну ({NAMES[row[day]]})"
         else:
             new = [*row[:day], shift, *row[day + 1 :]]
             before = _before(doc, p["id"])
@@ -146,13 +146,13 @@ def substitutes(doc: dict, group: str, day: int, shift: int) -> list[dict]:
         over = me["hours"] + HOURS - me["norm"]
         notes = []
         if wish is not None:
-            notes.append("сам просил эту смену" if wish == shift else f"просил {NAMES[wish]}")
-        notes.append(f"станет {over:+d} ч к норме" if over else "как раз по норме")
+            notes.append("просили саме цю зміну" if wish == shift else f"прохання: {NAMES[wish]}")
+        notes.append(f"буде {over:+d} год проти норми" if over else "якраз за нормою")
         # Fewer hours than the norm: this person should be asked earlier.
         score = over + (24 if wish not in (None, shift) else 0) - (24 if wish == shift else 0)
         leads = p["senior"] and not led
         if leads:
-            notes.insert(0, "старшая смены, её там не хватает")
+            notes.insert(0, "старша зміни, її там бракує")
         if shift == NIGHT:
             score += 6 * (me["nights"] - me["fair_nights"])
         out.append(
@@ -167,7 +167,7 @@ def published(doc: dict) -> dict:
         return {k: v for k, v in doc.items() if k not in ("before", "shown")} | doc["shown"]
     if doc["published"]:  # published before the snapshots were kept
         return {**doc, "roster": doc["published"]}
-    raise Refused("Старшая ещё не опубликовала график. Загляните позже.")
+    raise Refused("Старша ще не опублікувала графік. Зазирніть пізніше.")
 
 
 def for_staff(doc: dict) -> dict:
@@ -190,19 +190,19 @@ def exchange(doc: dict, person: str, day: int, other: str, to: int) -> dict[str,
     who = {p["id"]: p for p in doc["people"]}
     group = who[person]["group"]
     if person == other or who[other]["group"] != group:
-        raise Refused("Меняться можно только с коллегой из своей группы")
+        raise Refused("Мінятися можна лише з колегою зі своєї групи")
     mine, theirs = doc["roster"][person], doc["roster"][other]
     gives, takes = mine[day], theirs[to]
     if OFF in (gives, takes):
-        raise Refused("Этой смены уже нет, обменять нечего")
+        raise Refused("Цієї зміни вже немає, обмінювати нічого")
     if day == to:
         if gives == takes:
-            raise Refused("Это одна и та же смена")
+            raise Refused("Це одна й та сама зміна")
     elif mine[to] != OFF or theirs[day] != OFF:
-        raise Refused("Кто-то из двоих в этот день уже работает")
+        raise Refused("Хтось із двох цього дня вже працює")
     away = _away(doc)
     if (person, to) in away or (other, day) in away:
-        raise Refused("Кто-то из двоих в этот день отсутствует")
+        raise Refused("Хтось із двох цього дня відсутній")
 
     first = first_of(doc)
     new = {person: list(mine), other: list(theirs)}
@@ -221,7 +221,7 @@ def exchange(doc: dict, person: str, day: int, other: str, to: int) -> dict[str,
     for d, shift in ((day, gives), (to, takes)):
         left = seniors(after, d, shift)
         if left < doc["seniors"].get(group, 0) and left < seniors(doc["roster"], d, shift):
-            raise Refused("Смена останется без старшей")
+            raise Refused("Зміна залишиться без старшої")
     return new
 
 
@@ -251,7 +251,7 @@ def swaps(doc: dict, person: str, day: int) -> list[dict]:
                 for d in {day, to}
                 if (w, d) in wishes
             ]
-            notes = ["исполнится просьба"] * (1 in granted) + ["нарушится просьба"] * (-1 in granted)
+            notes = ["виконається прохання"] * (1 in granted) + ["порушиться прохання"] * (-1 in granted)
             score = sum(unfair(w, row) - unfair(w, doc["roster"][w]) for w, row in new.items())
             score += abs(to - day) / 2 - 24 * sum(granted)
             some.append({"person": other, "day": to, "shift": takes, "notes": notes, "score": score})
@@ -267,9 +267,9 @@ def edit(doc: dict, change: dict) -> dict:
     kind = change["kind"]
     person, day = change.get("person"), change.get("day", 0)
     if person is not None and person not in doc["roster"]:
-        raise Refused("Такого сотрудника нет")
+        raise Refused("Такого працівника немає")
     if not 0 <= day < days:
-        raise Refused("Такого дня в этом месяце нет")
+        raise Refused("Такого дня в цьому місяці немає")
 
     def put(who: str, d: int, shift: int) -> None:
         row = list(doc["roster"][who])
@@ -282,9 +282,9 @@ def edit(doc: dict, change: dict) -> dict:
     elif kind == "swap":
         other, to = change["other"], change["to"]
         if other not in doc["roster"]:
-            raise Refused("Такого сотрудника нет")
+            raise Refused("Такого працівника немає")
         if not 0 <= to < days:
-            raise Refused("Такого дня в этом месяце нет")
+            raise Refused("Такого дня в цьому місяці немає")
         doc["roster"] = {**doc["roster"], **exchange(doc, person, day, other, to)}
         # They have agreed: the calculation must not change it.
         agreed = [[w, d] for w in (person, other) for d in sorted({day, to})]
@@ -294,7 +294,7 @@ def edit(doc: dict, change: dict) -> dict:
     elif kind == "absence":
         last = change["to"]
         if not day <= last < days:
-            raise Refused("Конец отсутствия раньше начала или в другом месяце")
+            raise Refused("Кінець відсутності раніше за початок або в іншому місяці")
         doc["absences"] = [
             *doc["absences"],
             {"person": person, "from": day, "to": last, "kind": change["why"]},
@@ -312,7 +312,7 @@ def edit(doc: dict, change: dict) -> dict:
             doc["wishes"] = [*doc["wishes"], {"person": person, "day": day, "want": change["want"]}]
     elif kind == "need":
         if change["group"] not in doc["need"]:
-            raise Refused("Такой группы нет")
+            raise Refused("Такої групи немає")
         rows = [list(r) for r in doc["need"][change["group"]]]
         rows[day][change["shift"] - 1] = change["count"]
         doc["need"] = {**doc["need"], change["group"]: rows}
@@ -335,7 +335,7 @@ def next_month(doc: dict) -> dict:
     old, first = first_of(doc), month_after(first_of(doc))
     done = doc["published"] or doc["roster"]
     if not any(any(row) for row in done.values()):
-        raise Refused("Сначала составьте график на этот месяц")
+        raise Refused("Спершу складіть графік на цей місяць")
     days = days_of(first)
 
     def usual(rows: list, day: int) -> list:
@@ -375,10 +375,10 @@ def table(doc: dict) -> str:
     out = io.StringIO()
     rows = csv.writer(out, delimiter=";", lineterminator="\r\n")
     rows.writerow([cell(doc["name"]), f"{first:%m.%Y}"])
-    rows.writerow(["Сотрудник", *range(1, days_of(first) + 1), "Часы", "Норма", "Ночи"])
+    rows.writerow(["Працівник", *range(1, days_of(first) + 1), "Години", "Норма", "Ночі"])
     for p in doc["people"]:
         me = about[p["id"]]
-        shifts = ["О" if (p["id"], d) in away else letters[s] for d, s in enumerate(doc["roster"][p["id"]])]
+        shifts = ["В" if (p["id"], d) in away else letters[s] for d, s in enumerate(doc["roster"][p["id"]])]
         rows.writerow([cell(p["name"]), *shifts, me["hours"], me["norm"], me["nights"]])
     return "\ufeff" + out.getvalue()
 
@@ -387,7 +387,7 @@ def calendar(doc: dict, person: str) -> str:
     """Shifts of one person for a phone calendar. Hours are local, without a time zone."""
     first = first_of(doc)
     published = doc["published"] or doc["roster"]
-    lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//smena//ru", "X-WR-CALNAME:Смены"]
+    lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//smena//uk", "X-WR-CALNAME:Зміни"]
     for d, shift in enumerate(published[person]):
         if shift == OFF:
             continue
@@ -398,7 +398,7 @@ def calendar(doc: dict, person: str) -> str:
             f"DTSTAMP:{first:%Y%m%d}T000000Z",
             f"DTSTART:{start:%Y%m%dT%H%M%S}",
             f"DTEND:{start + timedelta(hours=HOURS):%Y%m%dT%H%M%S}",
-            f"SUMMARY:{'Дневная' if shift == DAY else 'Ночная'} смена, {doc['name']}",
+            f"SUMMARY:{'Денна' if shift == DAY else 'Нічна'} зміна, {doc['name']}",
             "END:VEVENT",
         ]
     return "\r\n".join([*lines, "END:VCALENDAR", ""])

@@ -118,11 +118,11 @@ def test_the_next_month_goes_on_from_the_last_one(ready):
     empty = desk.edit(new, {"kind": "clear"})
     nurse = next(p for p in late if p.startswith("n"))
     why = {x["person"]: x["why"] for x in desk.substitutes(empty, "nurses", 0, DAY)}
-    assert why[nurse] == "дневная смена сразу после ночной"
+    assert why[nurse] == "денна зміна одразу після нічної"
 
 
 def test_there_is_nothing_to_go_on_from():
-    with pytest.raises(desk.Refused, match="Сначала"):
+    with pytest.raises(desk.Refused, match="Спершу"):
         desk.edit(department(MARCH), {"kind": "next"})
 
 

@@ -125,11 +125,11 @@ def problems(month: list[int], first: date, before: list[int] | None = None) -> 
         run = run + 1 if s != OFF else 0
         nights = nights + 1 if s == NIGHT else 0
         if s == DAY and d and row[d - 1] == NIGHT:
-            out.append(Problem(d, "дневная смена сразу после ночной"))
+            out.append(Problem(d, "денна зміна одразу після нічної"))
         if run > MAX_RUN:
-            out.append(Problem(d, f"{run} рабочих дней подряд, можно {MAX_RUN}"))
+            out.append(Problem(d, f"робочих днів поспіль: {run}, можна {MAX_RUN}"))
         if nights > MAX_NIGHTS_RUN:
-            out.append(Problem(d, f"{nights} ночи подряд, можно {MAX_NIGHTS_RUN}"))
+            out.append(Problem(d, f"ночей поспіль: {nights}, можна {MAX_NIGHTS_RUN}"))
     # Rests between the shifts, in hours from the beginning of the month.
     rests = [(-1000, hour[0][0] if hour else 24 * len(row) + 1000)]
     rests += [(a + HOURS, b) for (a, _), (b, _) in zip(hour, hour[1:], strict=False)]
@@ -147,7 +147,7 @@ def problems(month: list[int], first: date, before: list[int] | None = None) -> 
         if monday < past and (too_late(first, _tired(first, before)) if before else first.weekday() > 2):
             continue
         if not any(a < monday + 7 and b >= max(0, monday) for a, b in long):
-            out.append(Problem(monday + 6, f"за неделю нет {LONG_REST} часов отдыха подряд"))
+            out.append(Problem(monday + 6, f"за тиждень немає {LONG_REST} годин відпочинку поспіль"))
     return [Problem(p.day - past, p.text) for p in out if p.day >= past]
 
 

@@ -28,14 +28,14 @@ def test_edit_undo_and_conflict(client):
     assert new["doc"]["roster"]["n9"][3] == NIGHT and new["doc"]["pins"] == [["n9", 3]] and new["undo"]
     assert edit(1, kind="shift", person="n9", day=4, shift=DAY).status_code == 409
     new = edit(2, kind="shift", person="n9", day=4, shift=DAY).json()
-    assert new["review"]["broken"] == [{"person": "n9", "day": 4, "text": "дневная смена сразу после ночной"}]
+    assert new["review"]["broken"] == [{"person": "n9", "day": 4, "text": "денна зміна одразу після нічної"}]
     back = edit(3, kind="undo").json()
     assert back["version"] == 4 and back["doc"]["roster"]["n9"][4] == OFF
-    assert edit(4, kind="shift", person="кто", day=4, shift=DAY).status_code == 422
+    assert edit(4, kind="shift", person="хто", day=4, shift=DAY).status_code == 422
     assert edit(4, kind="shift", person="n9", day=40, shift=DAY).status_code == 422
     assert edit(4, kind="shift", person="n9", day=4, shift=7).status_code == 422
     assert edit(4, kind="absence", person="n9", day=5, to=2, why="ill").status_code == 422
-    assert client.get("/api/departments/нет").status_code == 404
+    assert client.get("/api/departments/нема").status_code == 404
 
 
 def test_swap_over_http(client):
@@ -49,7 +49,7 @@ def test_swap_over_http(client):
     change = {"kind": "swap", "person": "n9", "day": 3, "other": "n10", "to": 9}
     assert client.post(f"{url}/edit", json={"version": 3, "change": change}).status_code == 200
     again = client.post(f"{url}/edit", json={"version": 4, "change": change})
-    assert again.status_code == 422 and "уже нет" in again.json()["error"]
+    assert again.status_code == 422 and "вже немає" in again.json()["error"]
     assert client.get(f"{url}/swaps?person=x&day=3").status_code == 422
     assert client.get(f"{url}/swaps?person=n9&day=31000").status_code == 422
 
@@ -73,8 +73,8 @@ def test_substitutes_come_with_reasons():
     doc = desk.edit(doc, {"kind": "shift", "person": "n10", "day": 14, "shift": NIGHT})
     doc = desk.edit(doc, {"kind": "shift", "person": "n11", "day": 15, "shift": NIGHT})
     found = {x["person"]: x for x in desk.substitutes(doc, "nurses", 15, DAY)}
-    assert found["n10"]["why"] == "дневная смена сразу после ночной"
-    assert "другую смену" in found["n11"]["why"] and found["n12"]["why"] == "в отпуске"
+    assert found["n10"]["why"] == "денна зміна одразу після нічної"
+    assert "іншу зміну" in found["n11"]["why"] and found["n12"]["why"] == "у відпустці"
     assert found["n13"]["ok"] and "d1" not in found
     assert [x["ok"] for x in desk.substitutes(doc, "nurses", 15, DAY)][0] is True
 

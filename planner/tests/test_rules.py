@@ -87,12 +87,12 @@ def test_words():
     first = date(2027, 3, 1)  # Monday
     rest = [OFF] * 24
     assert [p.text for p in problems([NIGHT, DAY, OFF, OFF, OFF, OFF, OFF] + rest, first)] == [
-        "дневная смена сразу после ночной"
+        "денна зміна одразу після нічної"
     ]
     assert problems([DAY] * 5 + [OFF, OFF] + rest, first)[0].day == 4
     # Never two days off in a row, but 48 hours between Thursday and Saturday.
     assert not problems([DAY, OFF, DAY, DAY, OFF, NIGHT, OFF] + rest, first)
-    assert problems([DAY, OFF, DAY, OFF, DAY, OFF, DAY] + rest, first)[0].text.startswith("за неделю")
+    assert problems([DAY, OFF, DAY, OFF, DAY, OFF, DAY] + rest, first)[0].text.startswith("за тиждень")
 
 
 def test_numbers():

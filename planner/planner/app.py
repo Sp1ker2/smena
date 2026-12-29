@@ -104,7 +104,7 @@ async def refused(_: Request, e: desk.Refused):
 
 @app.exception_handler(KeyError)
 async def nothing(_: Request, __: KeyError):
-    return JSONResponse({"error": "Такого отделения нет или ссылку сменили"}, 404)
+    return JSONResponse({"error": "Такого відділення немає або посилання змінили"}, 404)
 
 
 @app.exception_handler(office.Nonsense)

@@ -23,13 +23,13 @@ def test_the_table_is_the_roster():
         title[1] == "02.2027"
         and head[1] == "1"
         and head[28] == "28"
-        and head[29:] == ["Часы", "Норма", "Ночи"]
+        and head[29:] == ["Години", "Норма", "Ночі"]
     )
     assert len(people) == len(doc["people"]) and {len(r) for r in people} == {32}
     name = next(p["name"] for p in doc["people"] if p["id"] == "n9")
     me = next(r for r in people if r[0] == name)
     assert (
-        (me[1], me[5], me[10], me[11], me[12]) == ("Д", "Н", "О", "О", "")
+        (me[1], me[5], me[10], me[11], me[12]) == ("Д", "Н", "В", "В", "")
         and me[29] == "24"
         and me[31] == "1"
     )

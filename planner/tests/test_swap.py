@@ -39,21 +39,21 @@ def test_day_for_night_of_the_same_date(empty):
 def test_what_is_refused(empty):
     doc = put(empty, ("n9", 3, DAY), ("n9", 8, NIGHT), ("n10", 9, DAY), ("n11", 3, DAY), ("d1", 9, DAY))
     for other, to, why in [
-        ("n10", 9, "сразу после ночной"),
-        ("n10", 12, "уже нет"),
-        ("n11", 3, "одна и та же"),
-        ("d1", 9, "из своей группы"),
-        ("n9", 8, "из своей группы"),
-        ("кто", 9, "сотрудника нет"),
-        ("n10", 99, "дня в этом месяце"),
+        ("n10", 9, "одразу після нічної"),
+        ("n10", 12, "вже немає"),
+        ("n11", 3, "одна й та сама"),
+        ("d1", 9, "зі своєї групи"),
+        ("n9", 8, "зі своєї групи"),
+        ("хто", 9, "працівника немає"),
+        ("n10", 99, "дня в цьому місяці"),
     ]:
         with pytest.raises(desk.Refused, match=why):
             swap(doc, "n9", 3, other, to)
     busy = put(empty, ("n9", 3, DAY), ("n10", 3, NIGHT), ("n10", 9, DAY))
-    with pytest.raises(desk.Refused, match="уже работает"):
+    with pytest.raises(desk.Refused, match="вже працює"):
         swap(busy, "n9", 3, "n10", 9)
     ill = {"kind": "absence", "person": "n10", "day": 2, "to": 4, "why": "ill"}
-    with pytest.raises(desk.Refused, match="отсутствует"):
+    with pytest.raises(desk.Refused, match="відсутній"):
         swap(desk.edit(put(empty, ("n9", 3, DAY), ("n10", 9, DAY)), ill), "n9", 3, "n10", 9)
 
 
@@ -62,7 +62,7 @@ def test_a_shift_does_not_lose_its_only_senior(empty):
     senior = next(p["id"] for p in nurses if p["senior"])
     junior = next(p["id"] for p in nurses if not p["senior"])
     doc = put({**empty, "seniors": {"nurses": 1}}, (senior, 3, DAY), (junior, 9, DAY))
-    with pytest.raises(desk.Refused, match="без старшей"):
+    with pytest.raises(desk.Refused, match="без старшої"):
         swap(doc, senior, 3, junior, 9)
 
 
@@ -71,7 +71,7 @@ def test_a_wish_goes_first(empty):
     assert desk.swaps(doc, "n9", 3)[0]["person"] == "n10"
     doc = desk.edit(doc, {"kind": "wish", "person": "n11", "day": 20, "want": OFF})
     best = desk.swaps(doc, "n9", 3)[0]
-    assert best["person"] == "n11" and best["notes"] == ["исполнится просьба"]
+    assert best["person"] == "n11" and best["notes"] == ["виконається прохання"]
     assert desk.swaps(doc, "n9", 5) == []  # a day off cannot be given
 
 

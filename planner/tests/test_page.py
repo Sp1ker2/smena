@@ -62,7 +62,7 @@ def test_the_same_answers(both):
 
     edit(1, kind="shift", person="n9", day=3, shift=NIGHT)
     edit(2, kind="shift", person="n10", day=9, shift=NIGHT)
-    assert "изменили" in edit(1, kind="clear")["error"]
+    assert "змінили" in edit(1, kind="clear")["error"]
     assert both.ask("departments/ID/swaps?person=n9&day=3")
     assert both.ask("departments/ID/substitutes?group=nurses&day=4&shift=1")
     both.ask("departments/ID/swaps?person=x&day=3")
@@ -73,11 +73,11 @@ def test_the_same_answers(both):
     edit(5, kind="undo")
     edit(6, kind="absence", person="n9", day=2, to=6, why="ill")
     both.ask("departments/ID/view", {"fresh": False})
-    assert "не опубликовала" in both.ask("views/KEY")["error"]
+    assert "не опублікувала" in both.ask("views/KEY")["error"]
     edit(7, kind="publish")
     assert both.ask("views/KEY")["doc"]["absences"] == []
     for where in ("departments/ID", "views/KEY"):
-        assert "Климова" in both.ask(f"{where}/table.csv")
+        assert "Климчук" in both.ask(f"{where}/table.csv")
         assert "VEVENT" in both.ask(f"{where}/people/n10.ics")
         both.ask(f"{where}/people/x.ics")
     both.ask("departments/nothing")

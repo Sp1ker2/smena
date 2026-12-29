@@ -38,7 +38,7 @@ def test_the_staff_see_only_what_is_published(client):
     head = Head(client)
     url = f"/api/views/{head.key()}"
     early = client.get(url)
-    assert early.status_code == 422 and "не опубликовала" in early.json()["error"]
+    assert early.status_code == 422 and "не опублікувала" in early.json()["error"]
     head.edit(kind="shift", person="n9", day=3, shift=DAY)
     head.edit(kind="publish")
     head.edit(kind="shift", person="n9", day=3, shift=NIGHT)  # a draft
