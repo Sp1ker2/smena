@@ -1,0 +1,15 @@
+/* The version without a server: src/page/main.ts instead of src/main.ts. */
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "outDir": "./out-tsc/page",
+    "types": []
+  },
+  "include": [
+    "src/**/*.ts"
+  ],
+  "exclude": [
+    "src/**/*.spec.ts",
+    "src/main.ts"
+  ]
+}

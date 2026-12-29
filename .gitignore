@@ -9,3 +9,4 @@ test-results
 playwright-report
 .idea
 .DS_Store
+web/src/page/built
