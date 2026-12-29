@@ -118,6 +118,10 @@ class Months:
         self.shape = (len(people), most + 1, MAX_NIGHTS + 1, MAX_WEEKENDS + 1)
         n, k, w = np.arange(most + 1), np.arange(MAX_NIGHTS + 1), np.arange(MAX_WEEKENDS + 1)
         self.end = np.empty(self.shape, np.float32)
+        self.sundays = {d for d in range(self.days) if (first.weekday() + d) % 7 == 6}
+        self.mondays: dict[int, np.ndarray] = {}  # sums after the states changed between the weeks
+        # The smallest sums before every day. People go last: numpy likes a long innermost loop.
+        self.kept = np.empty((self.days + 1, self.states, *self.shape[1:], len(people)), np.float32)
         self.goals = goals
         for i, (shifts, nights, weekends) in enumerate(goals):
             over = np.abs(n - shifts)
@@ -131,59 +135,76 @@ class Months:
 
     def best(self, prices: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         """Prices are (people, days, 3). Returns costs with the prices, and the months."""
-        size = self.shape
-        now = np.full((self.states, *size), BIG, np.float32)
-        now[self.start, np.arange(len(self.people)), 0, 0, 0] = 0
-        monday: dict[int, np.ndarray] = {}  # how states changed between the weeks
-        came = np.full((self.days, self.states, *size), -1, np.int8)
+        # Going forward we only keep the smallest sums, which numpy does very quickly. Which way led to
+        # them is found on the way back, for one state of a day and not for all.
+        self.kept.fill(BIG)
+        now = self.kept[0]
+        now[self.start, 0, 0, 0, np.arange(len(self.people))] = 0
+        full, nights, weekends = now.shape[1:4]
+        room = np.empty(now.shape[1:], np.float32)
+        live = set(self.start)
         for d in range(self.days):
-            nxt = np.full_like(now, BIG)
-            day = self.first.weekday() + d
-            sunday, rest_day = day % 7 == 6, day % 7 >= 5
+            nxt = self.kept[d + 1]
             cost = prices[:, d].astype(np.float32)
             for (i, shift), to in self.moves.items():
-                # One weekend is counted once: Sunday after a working Saturday is free.
-                week = int(rest_day and shift != OFF and not (sunday and d and self.working[i]))
-                n, k = int(shift != OFF), int(shift == NIGHT)
-                old = now[i, :, : size[1] - n, : size[2] - k, : size[3] - week]
-                if old.min() >= BIG:
+                if i not in live:
                     continue
-                new = old + (cost[:, shift] + self.lonely[i, shift])[:, None, None, None]
-                into = nxt[to, :, n:, k:, week:]
-                better = new < into
-                np.copyto(into, new, where=better)
-                np.copyto(came[d, to, :, n:, k:, week:], np.int8(i), where=better)
-            if sunday:
-                after = np.full_like(nxt, BIG)
-                back = np.full((self.states, *size), -1, np.int8)
+                n, k, week = self._counts(d, i, shift)
+                most = min(d + 1, full - n)  # in d days there cannot be more than d shifts
+                old = now[i, :most, : nights - k, : weekends - week]
+                new = np.add(
+                    old,
+                    cost[:, shift] + self.lonely[i, shift],
+                    out=room[:most, : nights - k, : weekends - week],
+                )
+                into = nxt[to, n : n + most, k:, week:]
+                np.minimum(into, new, out=into)
+            live = {to for (i, _), to in self.moves.items() if i in live}
+            if d in self.sundays:
+                now = np.full_like(nxt, BIG)
                 for i, to in self.weeks.items():
-                    better = nxt[i] < after[to]
-                    np.copyto(after[to], nxt[i], where=better)
-                    np.copyto(back[to], np.int8(i), where=better)
-                monday[d] = back
-                nxt = after
-            now = nxt
-        total = now + self.end[None]
+                    np.minimum(now[to], nxt[i], out=now[to])
+                self.mondays[d] = now
+                live = {self.weeks[i] for i in live if i in self.weeks}
+            else:
+                now = nxt
         people = len(self.people)
-        flat = total.transpose(1, 0, 2, 3, 4).reshape(people, -1)
-        where = flat.argmin(axis=1)
+        flat = (now.transpose(4, 0, 1, 2, 3) + self.end[:, None]).reshape(people, -1)
+        where, least = flat.argmin(axis=1), flat.min(axis=1)
         months = np.zeros((people, self.days), np.int8)
-        states = machine()[0]
-        least = flat.min(axis=1)
         for p in np.flatnonzero(least < BIG / 2):  # others have no month at all
-            i, n, k, w = np.unravel_index(where[p], (self.states, *size[1:]))
-            for d in range(self.days - 1, -1, -1):
-                if d in monday:
-                    i = monday[d][i, p, n, k, w]
-                months[p, d] = states[i].last
-                before = came[d, i, p, n, k, w]
-                day = self.first.weekday() + d
-                if months[p, d] != OFF:
-                    w -= int(day % 7 >= 5 and not (day % 7 == 6 and d and self.working[before]))
-                    k -= int(months[p, d] == NIGHT)
-                    n -= 1
-                i = before
+            i, *at = (int(x) for x in np.unravel_index(where[p], now.shape[:4]))
+            months[p] = self._way(int(p), i, at, prices[p].astype(np.float32))
         return least.astype(float), months
+
+    def _counts(self, d: int, i: int, shift: int) -> tuple[int, int, int]:
+        """What this shift adds: shifts, nights, weekends."""
+        day = self.first.weekday() + d
+        # One weekend is counted once: Sunday after a working Saturday is free.
+        week = day % 7 >= 5 and shift != OFF and not (day % 7 == 6 and d and self.working[i])
+        return int(shift != OFF), int(shift == NIGHT), int(week)
+
+    def _way(self, p: int, i: int, at: list[int], prices: np.ndarray) -> list[int]:
+        """Goes back from the last state by the same sums."""
+        month = []
+        for d in range(self.days - 1, -1, -1):
+            if d in self.sundays:
+                sums = {x: self.kept[(d + 1, x, *at, p)] for x, to in self.weeks.items() if to == i}
+                i = min(sums, key=sums.__getitem__)
+            before = self.kept[d] if d - 1 not in self.sundays else self.mondays[d - 1]
+            found = (np.inf, 0, 0, at)
+            for (x, shift), to in self.moves.items():
+                if to != i:
+                    continue
+                was = [a - c for a, c in zip(at, self._counts(d, x, shift), strict=True)]
+                if min(was) < 0:
+                    continue
+                total = before[(x, *was, p)] + (prices[d, shift] + self.lonely[x, shift])
+                if total < found[0]:
+                    found = (total, x, shift, was)
+            _, i, shift, at = found
+            month.append(shift)
+        return month[::-1]
 
     def cost(self, person: int, month: np.ndarray) -> float:
         """What a month costs without any prices."""
