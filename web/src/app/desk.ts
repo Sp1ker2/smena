@@ -2,6 +2,11 @@ import { computed, Injectable, signal } from '@angular/core';
 import type { Change, Department, News, Pick, Roster, Substitute, Swap } from './types';
 import type { Point } from './words';
 
+/** Where the site lives: "/" or a folder. */
+const root = new URL('.', document.baseURI).pathname;
+/** The end of an address like /d/… or /v/…. */
+const link = (letter: 'd' | 'v') => new RegExp(`^${root}${letter}/([\\w-]+)$`).exec(location.pathname)?.[1];
+
 class Refused extends Error {
   constructor(message: string, readonly status = 0) { super(message); }
 }
@@ -61,20 +66,20 @@ export class Desk {
   /** The address for the staff. A fresh one closes the old one. */
   async share(fresh: boolean): Promise<string> {
     const { key } = await ask<{ key: string }>(`${this.path()}/view`, { fresh });
-    return `${location.origin}/v/${key}`;
+    return `${location.origin}${root}v/${key}`;
   }
 
   async open(): Promise<void> {
     this.problem.set('');
     this.viewer.set(!!key());
     if (this.viewer()) return this.look();
-    const link = /^\/d\/([\w-]+)$/.exec(location.pathname)?.[1];
-    const id = link ?? recall();
+    const given = link('d');
+    const id = given ?? recall();
     try {
       this.now.set(await (id ? ask<Department>(`departments/${id}`) : ask<Department>('departments', {})));
     } catch (e) {
       // An old department was deleted: make a new one, unless somebody gave a link.
-      if ((e as Refused).status === 404 && !link) {
+      if ((e as Refused).status === 404 && !given) {
         remember('');
         return this.open();
       }
@@ -82,12 +87,12 @@ export class Desk {
       return;
     }
     remember(this.now()!.id);
-    history.replaceState(null, '', `/d/${this.now()!.id}`);
+    history.replaceState(null, '', `${root}d/${this.now()!.id}`);
   }
 
   async fresh(): Promise<void> {
     remember('');
-    history.replaceState(null, '', '/');
+    history.replaceState(null, '', root);
     this.pick.set(null);
     await this.open();
   }
@@ -165,7 +170,7 @@ export class Desk {
   }
 }
 
-const key = () => /^\/v\/([\w-]+)$/.exec(location.pathname)?.[1];
+const key = () => link('v');
 
 function remember(id: string): void {
   try {

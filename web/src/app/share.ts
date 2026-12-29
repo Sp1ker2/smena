@@ -1,5 +1,8 @@
-import { ChangeDetectionStrategy, Component, ElementRef, inject, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, inject, InjectionToken, signal, viewChild } from '@angular/core';
 import { Desk } from './desk';
+
+/** True in the version without a server: there a link works only where the roster was made. */
+export const ONLY_HERE = new InjectionToken<boolean>('only here', { factory: () => false });
 
 /** The link for the staff: they look, the head nurse changes. */
 @Component({
@@ -11,6 +14,7 @@ import { Desk } from './desk';
       <div>
         <h2 id="share">Ссылка для сотрудников</h2>
         <p>По ней виден последний опубликованный график, и каждый может забрать свои смены в календарь. Изменить ничего нельзя, причин отсутствия и чужих просьб там нет.</p>
+        @if (here) { <p><b>Здесь нет сервера, поэтому ссылка откроется только в этом браузере.</b> Чтобы её могли открыть коллеги, нужна полная версия.</p> }
         <input #field readonly aria-label="Ссылка" [value]="link()" (focus)="field.select()">
         <div class="row">
           <button type="button" class="main" [disabled]="!link()" (click)="copy(field)">{{ copied() ? 'Скопировано' : 'Скопировать' }}</button>
@@ -34,6 +38,7 @@ import { Desk } from './desk';
 })
 export class Share {
   protected readonly desk = inject(Desk);
+  protected readonly here = inject(ONLY_HERE);
   protected readonly link = signal('');
   protected readonly copied = signal(false);
   protected readonly changed = signal(false);
