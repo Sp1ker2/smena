@@ -135,6 +135,28 @@ test('the staff look by their own link and change nothing', async ({ page, brows
   await expect(staff.locator('app-days')).toBeVisible()
 })
 
+test('the month is printed on one sheet and goes to Excel', async ({ page }) => {
+  await page.goto('/')
+  await page.locator('[data-cell="n9:3"]').focus()
+  await page.keyboard.press('KeyN')
+  const link = page.getByRole('link', { name: 'Таблица для Excel' })
+  const saved = page.waitForEvent('download')
+  await link.click()
+  expect((await saved).suggestedFilename()).toMatch(/^smena-20\d\d-\d\d\.csv$/)
+
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 800 })
+    const pdf = (await page.pdf({ preferCSSPageSize: true })).toString('latin1')
+    expect(pdf.match(/\/Type\s*\/Page\b/g), `${width}`).toHaveLength(1)
+  }
+  await page.emulateMedia({ media: 'print' })
+  await page.setViewportSize({ width: 1062, height: 733 }) // A4 without the margins
+  await expect(page.getByRole('button', { name: 'Составить заново' })).toBeHidden()
+  for (const secret of ['болеет', 'просьба выполнена', 'Просьбы']) await expect(page.getByText(secret, { exact: true })).toBeHidden()
+  await expect(page.locator('[data-cell="n9:30"], [data-cell="n9:27"]').last()).toBeInViewport({ ratio: 1 })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1062)
+})
+
 test('two windows: the old one does not overwrite the new one', async ({ page, context }) => {
   await page.goto('/')
   await expect(page).toHaveURL(/\/d\//)
