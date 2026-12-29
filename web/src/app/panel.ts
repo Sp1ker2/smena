@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { Desk } from './desk';
 import { Face } from './face';
-import type { Shift, Substitute } from './types';
+import type { Shift, Substitute, Swap } from './types';
 import { dayName, shiftName } from './words';
 
 @Component({
@@ -33,6 +33,19 @@ import { dayName, shiftName } from './words';
           <button type="button" class="plain" (click)="away(c.person, c.day, to.value, 'ill')">Заболел</button>
           <button type="button" class="plain" (click)="away(c.person, c.day, to.value, 'vacation')">Отпуск</button>
         </div>
+        @if (c.shift) {
+          <h3>С кем поменяться сменой</h3>
+          @if (trades(); as l) {
+            <ul>
+              @for (s of l; track s.person + s.day) {
+                <li>
+                  <span><b>{{ who(s.person) }}</b><small>взамен {{ date(s.day) }}, {{ name[s.shift] }}{{ s.notes.length ? '; ' + s.notes.join(', ') : '' }}</small></span>
+                  <button type="button" class="plain" [attr.aria-label]="'Поменять: ' + who(s.person) + ', ' + date(s.day)" (click)="desk.change({ kind: 'swap', person: c.person, day: c.day, other: s.person, to: s.day })">Поменять</button>
+                </li>
+              } @empty { <li>Без нарушения правил не с кем</li> }
+            </ul>
+          } @else { <p>Проверяем правила…</p> }
+        }
       }
     } @else if (about(); as a) {
       <dl>
@@ -81,6 +94,7 @@ export class Panel {
   protected readonly name = shiftName;
   protected readonly shifts: Shift[] = [1, 2, 0];
   protected readonly list = signal<Substitute[] | null>(null);
+  protected readonly trades = signal<Swap[] | null>(null);
   private readonly doc = computed(() => this.desk.now()!.doc);
 
   protected readonly person = computed(() => {
@@ -114,7 +128,15 @@ export class Panel {
   constructor() {
     effect(() => {
       const p = this.desk.pick();
-      this.desk.now(); // after every edit the advice is new
+      const now = this.desk.now(); // after every edit the advice is new
+      if (p?.kind === 'cell') untracked(() => {
+        this.trades.set(null);
+        if (!this.cell()?.shift) return;
+        this.desk.swaps(p.person, p.day).then(
+          (l) => this.desk.pick() === p && this.desk.now() === now && this.trades.set(l),
+          (e: Error) => this.desk.problem.set(e.message),
+        );
+      });
       if (p?.kind !== 'cover') return;
       untracked(() => {
         this.desk.substitutes(p.group, p.day, p.shift).then(
@@ -129,6 +151,7 @@ export class Panel {
     void this.desk.change({ kind: 'absence', person, day, to: Number(to), why });
   }
   protected who = (id: string) => this.doc().people.find((p) => p.id === id)?.name;
+  protected date = (day: number) => dayName(this.doc().first, day);
   protected comma = (n: number) => String(n).replace('.', ',');
   protected days = (list: number[]) => list.map((d) => d + 1).join(', ');
 }

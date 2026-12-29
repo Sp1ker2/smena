@@ -76,6 +76,26 @@ test('by hand: rules are checked at once, advice and undo work', async ({ page }
   await expect(page.getByText(/Врачей 1, нужно/)).toBeVisible()
 })
 
+test('two people exchange their shifts', async ({ page }) => {
+  await page.goto('/')
+  const cell = (who: string, n: number) => page.locator(`[data-cell="${who}:${n}"]`)
+  for (const [who, n, key, letter] of [['n9', 3, 'KeyD', 'Д'], ['n10', 9, 'KeyN', 'Н']] as const) {
+    await cell(who, n).focus()
+    await page.keyboard.press(key)
+    await expect(cell(who, n)).toHaveText(letter)
+  }
+  await cell('n9', 3).click()
+  await expect(page.getByRole('heading', { name: 'С кем поменяться сменой' })).toBeVisible()
+  await page.getByRole('button', { name: /^Поменять: / }).click()
+  await expect(cell('n9', 9)).toHaveText('Н')
+  await expect(cell('n10', 3)).toHaveText('Д')
+  await expect(cell('n9', 3)).toHaveText('')
+  await expect(cell('n10', 9)).toHaveText('')
+  await expect(page.getByRole('heading', { name: 'С кем поменяться сменой' })).toBeHidden()
+  await page.getByRole('button', { name: 'Отменить', exact: true }).click()
+  await expect(cell('n9', 3)).toHaveText('Д')
+})
+
 test('two windows: the old one does not overwrite the new one', async ({ page, context }) => {
   await page.goto('/')
   await expect(page).toHaveURL(/\/d\//)

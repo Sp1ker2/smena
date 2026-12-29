@@ -1,5 +1,5 @@
 import { computed, Injectable, signal } from '@angular/core';
-import type { Change, Department, News, Pick, Roster, Substitute } from './types';
+import type { Change, Department, News, Pick, Roster, Substitute, Swap } from './types';
 import type { Point } from './words';
 
 class Refused extends Error {
@@ -127,6 +127,10 @@ export class Desk {
 
   substitutes(group: string, day: number, shift: number): Promise<Substitute[]> {
     return ask(`/${this.now()!.id}/substitutes?group=${group}&day=${day}&shift=${shift}`);
+  }
+
+  swaps(person: string, day: number): Promise<Swap[]> {
+    return ask(`/${this.now()!.id}/swaps?person=${person}&day=${day}`);
   }
 }
 

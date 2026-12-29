@@ -20,12 +20,14 @@ export interface Cover { have: number; need: number; senior: boolean }
 export interface Review { broken: { person: string; day: number; text: string }[]; people: About[]; cover: Record<string, [Cover, Cover][]> }
 export interface Department { id: string; version: number; undo: boolean; doc: Doc; review: Review }
 export interface Substitute { person: string; ok: boolean; why: string; notes: string[] }
+export interface Swap { person: string; day: number; shift: 1 | 2; notes: string[] }
 export interface News {
   stage: 'waiting' | 'search' | 'choose' | 'done' | 'impossible' | 'failed' | 'conflict';
   roster?: Roster; cost?: number; bound?: number; columns?: number; seconds?: number; person?: string;
 }
 export type Change =
   | { kind: 'shift'; person: string; day: number; shift: Shift }
+  | { kind: 'swap'; person: string; day: number; other: string; to: number }
   | { kind: 'unpin' | 'return'; person: string; day: number }
   | { kind: 'absence'; person: string; day: number; to: number; why: 'ill' | 'vacation' }
   | { kind: 'wish'; person: string; day: number; want: Shift | null }

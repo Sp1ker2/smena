@@ -159,6 +159,80 @@ def substitutes(doc: dict, group: str, day: int, shift: int) -> list[dict]:
     return sorted(out, key=lambda x: (not x["ok"], not x["leads"], x["score"]))
 
 
+def exchange(doc: dict, person: str, day: int, other: str, to: int) -> dict[str, list[int]]:
+    """Two people give each other a shift. Returns their new rows or says why it is not allowed."""
+    who = {p["id"]: p for p in doc["people"]}
+    group = who[person]["group"]
+    if person == other or who[other]["group"] != group:
+        raise Refused("Меняться можно только с коллегой из своей группы")
+    mine, theirs = doc["roster"][person], doc["roster"][other]
+    gives, takes = mine[day], theirs[to]
+    if OFF in (gives, takes):
+        raise Refused("Этой смены уже нет, обменять нечего")
+    if day == to:
+        if gives == takes:
+            raise Refused("Это одна и та же смена")
+    elif mine[to] != OFF or theirs[day] != OFF:
+        raise Refused("Кто-то из двоих в этот день уже работает")
+    away = _away(doc)
+    if (person, to) in away or (other, day) in away:
+        raise Refused("Кто-то из двоих в этот день отсутствует")
+
+    first = first_of(doc)
+    new = {person: list(mine), other: list(theirs)}
+    new[person][day] = new[other][to] = OFF
+    new[person][to], new[other][day] = takes, gives
+    for id, row in new.items():
+        before = _before(doc, id)
+        fresh = set(problems(row, first, before)) - set(problems(doc["roster"][id], first, before))
+        if fresh:
+            raise Refused(f"{who[id]['name']}: {min(fresh, key=lambda x: x.day).text}")
+
+    def seniors(roster: dict, d: int, shift: int) -> int:
+        return sum(p["senior"] and roster[p["id"]][d] == shift for p in who.values() if p["group"] == group)
+
+    after = {**doc["roster"], **new}
+    for d, shift in ((day, gives), (to, takes)):
+        left = seniors(after, d, shift)
+        if left < doc["seniors"].get(group, 0) and left < seniors(doc["roster"], d, shift):
+            raise Refused("Смена останется без старшей")
+    return new
+
+
+def swaps(doc: dict, person: str, day: int) -> list[dict]:
+    """With whom a shift can be exchanged, the best first. Hours of both stay as they are."""
+    first = first_of(doc)
+    about = {p["id"]: p for p in review(doc)["people"]}
+    wishes = {(w["person"], w["day"]): w["want"] for w in doc["wishes"]}
+
+    def unfair(who: str, row: list[int]) -> float:
+        me = about[who]
+        return 6 * abs(row.count(NIGHT) - me["fair_nights"]) + 4 * abs(
+            weekends(row, first) - me["fair_weekends"]
+        )
+
+    found = []
+    for other, theirs in doc["roster"].items():
+        some = []
+        for to, takes in enumerate(theirs):
+            try:
+                new = exchange(doc, person, day, other, to)
+            except Refused:
+                continue
+            granted = [
+                (new[w][d] == wishes[w, d]) - (doc["roster"][w][d] == wishes[w, d])
+                for w in new
+                for d in {day, to}
+                if (w, d) in wishes
+            ]
+            notes = ["исполнится просьба"] * (1 in granted) + ["нарушится просьба"] * (-1 in granted)
+            score = sum(unfair(w, row) - unfair(w, doc["roster"][w]) for w, row in new.items())
+            score += abs(to - day) / 2 - 24 * sum(granted)
+            some.append({"person": other, "day": to, "shift": takes, "notes": notes, "score": score})
+        found += sorted(some, key=lambda x: x["score"])[:2]  # a choice of people, not of days of one
+    return sorted(found, key=lambda x: x["score"])[:10]
+
+
 def edit(doc: dict, change: dict) -> dict:
     """Returns a changed copy of the document."""
     first = first_of(doc)
@@ -179,6 +253,16 @@ def edit(doc: dict, change: dict) -> dict:
     if kind == "shift":
         put(person, day, change["shift"])
         doc["pins"] = [p for p in doc["pins"] if p != [person, day]] + [[person, day]]
+    elif kind == "swap":
+        other, to = change["other"], change["to"]
+        if other not in doc["roster"]:
+            raise Refused("Такого сотрудника нет")
+        if not 0 <= to < days:
+            raise Refused("Такого дня в этом месяце нет")
+        doc["roster"] = {**doc["roster"], **exchange(doc, person, day, other, to)}
+        # They have agreed: the calculation must not change it.
+        agreed = [[w, d] for w in (person, other) for d in sorted({day, to})]
+        doc["pins"] = [p for p in doc["pins"] if p not in agreed] + agreed
     elif kind == "unpin":
         doc["pins"] = [p for p in doc["pins"] if p != [person, day]]
     elif kind == "absence":
@@ -214,7 +298,7 @@ def edit(doc: dict, change: dict) -> dict:
         doc["pins"], doc["published"], doc["result"] = [], None, None
     elif kind == "next":
         return next_month(doc)
-    if kind in ("shift", "absence"):
+    if kind in ("shift", "swap", "absence"):
         doc["result"] = None  # the proof was about another roster
     return doc
 

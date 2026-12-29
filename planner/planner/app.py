@@ -47,6 +47,14 @@ class SetShift(BaseModel):
     shift: Shift
 
 
+class Swap(BaseModel):
+    kind: Literal["swap"]
+    person: Id
+    day: int
+    other: Id
+    to: int
+
+
 class Unpin(BaseModel):
     kind: Literal["unpin", "return"]
     person: Id
@@ -82,7 +90,7 @@ class Whole(BaseModel):
 
 class Edit(BaseModel):
     version: int
-    change: Annotated[SetShift | Unpin | Absence | Wish | Need | Whole, Field(discriminator="kind")]
+    change: Annotated[SetShift | Swap | Unpin | Absence | Wish | Need | Whole, Field(discriminator="kind")]
 
 
 @app.exception_handler(Conflict)
@@ -140,6 +148,14 @@ def substitutes(id: str, group: str, day: int, shift: int, request: Request):
     if group not in doc["need"] or shift not in (1, 2) or not 0 <= day < len(doc["need"][group]):
         raise HTTPException(422)
     return desk.substitutes(doc, group, day, shift)
+
+
+@app.get("/api/departments/{id}/swaps")
+def swaps(id: str, person: str, day: int, request: Request):
+    _, doc, _ = request.app.state.store.read(id)
+    if person not in doc["roster"] or not 0 <= day < len(doc["roster"][person]):
+        raise HTTPException(422)
+    return desk.swaps(doc, person, day)
 
 
 @app.get("/api/departments/{id}/people/{person}.ics")

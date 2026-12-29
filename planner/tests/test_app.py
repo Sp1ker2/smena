@@ -38,6 +38,22 @@ def test_edit_undo_and_conflict(client):
     assert client.get("/api/departments/нет").status_code == 404
 
 
+def test_swap_over_http(client):
+    d = client.post("/api/departments").json()
+    url = f"/api/departments/{d['id']}"
+    for version, person, day in ((1, "n9", 3), (2, "n10", 9)):
+        change = {"kind": "shift", "person": person, "day": day, "shift": NIGHT}
+        client.post(f"{url}/edit", json={"version": version, "change": change})
+    advice = client.get(f"{url}/swaps?person=n9&day=3").json()
+    assert [(x["person"], x["day"], x["shift"]) for x in advice] == [("n10", 9, NIGHT)]
+    change = {"kind": "swap", "person": "n9", "day": 3, "other": "n10", "to": 9}
+    assert client.post(f"{url}/edit", json={"version": 3, "change": change}).status_code == 200
+    again = client.post(f"{url}/edit", json={"version": 4, "change": change})
+    assert again.status_code == 422 and "уже нет" in again.json()["error"]
+    assert client.get(f"{url}/swaps?person=x&day=3").status_code == 422
+    assert client.get(f"{url}/swaps?person=n9&day=31000").status_code == 422
+
+
 def test_the_plan_is_streamed_and_saved(client):
     d = client.post("/api/departments").json()
     url = f"/api/departments/{d['id']}"
