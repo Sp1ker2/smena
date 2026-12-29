@@ -49,6 +49,8 @@ WEEKENDS_OFF = 1.6
 LONELY = 1.0  # a single working day or a single day off
 BIG = 1e6
 
+KEEP = 0.5  # how much of the best prices stays in the next ones
+
 
 @dataclass
 class Person:
@@ -238,6 +240,7 @@ class Group:
         self.columns: list[tuple[int, np.ndarray, float]] = []
         self.known: set[tuple[int, bytes]] = set()
         self.bound = -np.inf
+        self.best: tuple[np.ndarray, float] | None = None  # the prices that gave this bound
 
     def add(self, person: int, month: np.ndarray) -> bool:
         key = (person, month.tobytes())
@@ -304,16 +307,34 @@ class Group:
                 raise Impossible(self.people[int(costs.argmax())].id)
             for p, month in enumerate(months):
                 self.add(p, month)
+        self.settle(self.alone())  # its steps are good months to begin with
 
     def improve(self) -> tuple[float, np.ndarray, bool]:
-        """One turn: prices, new months, a new bound."""
+        """One turn: prices, new months, a new bound.
+
+        While there are few months, the prices jump from one end to the other, and the months made
+        for them are of no use. So we go only a part of the way from the best prices known.
+        """
         value, worth, person, parts = self.prices()
-        costs, months = self.months.best(self.base - worth)
-        gain = costs - person
-        # If every person took the best month for these prices, it could not be cheaper than this.
-        self.bound = max(self.bound, value + np.minimum(gain, 0).sum())
-        added = [self.add(p, months[p]) for p in range(len(self.people)) if gain[p] < -1e-3]
-        return value, parts, any(added)
+        shifts = value - person.sum()  # what the shifts themselves are worth
+        for keep in (KEEP, 0.0) if self.best else (0.0,):
+            some, whole = worth, shifts
+            if keep:
+                some = keep * self.best[0] + (1 - keep) * worth
+                whole = keep * self.best[1] + (1 - keep) * shifts
+            costs, months = self.months.best(self.base - some)
+            # If every person took the best month for these prices, it could not be cheaper than this.
+            if whole + costs.sum() > self.bound:
+                self.bound, self.best = whole + costs.sum(), (some, whole)
+            days = np.arange(self.days)
+            added = [
+                self.add(p, m)
+                for p, m in enumerate(months)
+                if self.months.cost(p, m) - worth[p, days, m].sum() - person[p] < -1e-3
+            ]
+            if any(added):
+                return value, parts, True
+        return value, parts, False
 
     def dive(self, parts: np.ndarray) -> dict[int, np.ndarray]:
         """Makes more months around a nearly whole solution: gives months one by one, others adapt."""
@@ -422,6 +443,10 @@ class Group:
         found = self.choose(0.8)[1]
         self.columns = whole
         return found if len(found) == len(months) else months
+
+    def alone(self) -> dict[int, np.ndarray]:
+        """The best month for each person, as if there were no others."""
+        return dict(enumerate(self.months.best(self.base)[1]))
 
     def rough(self, parts: np.ndarray) -> dict[int, np.ndarray]:
         """The largest part for each person: only to show how it goes."""
