@@ -1,5 +1,7 @@
 """Everything about a department except making the roster: checks, edits, advice."""
 
+import csv
+import io
 from collections import Counter
 from datetime import date, datetime, timedelta
 
@@ -357,6 +359,28 @@ def next_month(doc: dict) -> dict:
         "published": None,
         "result": None,
     }
+
+
+def table(doc: dict) -> str:
+    """The roster for Excel. It needs these separators and the mark at the start."""
+    first = first_of(doc)
+    about = {p["id"]: p for p in review(doc)["people"]}
+    away = _away(doc)
+    letters = {OFF: "", DAY: "Д", NIGHT: "Н"}
+
+    def cell(text: str) -> str:
+        # A name that begins like a formula would be calculated by Excel.
+        return "'" + text if text[:1] in ("=", "+", "-", "@", "\t", "\r") else text
+
+    out = io.StringIO()
+    rows = csv.writer(out, delimiter=";", lineterminator="\r\n")
+    rows.writerow([cell(doc["name"]), f"{first:%m.%Y}"])
+    rows.writerow(["Сотрудник", *range(1, days_of(first) + 1), "Часы", "Норма", "Ночи"])
+    for p in doc["people"]:
+        me = about[p["id"]]
+        shifts = ["О" if (p["id"], d) in away else letters[s] for d, s in enumerate(doc["roster"][p["id"]])]
+        rows.writerow([cell(p["name"]), *shifts, me["hours"], me["norm"], me["nights"]])
+    return "\ufeff" + out.getvalue()
 
 
 def calendar(doc: dict, person: str) -> str:

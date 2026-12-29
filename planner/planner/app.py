@@ -185,6 +185,22 @@ def calendar(id: str, person: str, request: Request):
     return ics(doc, person)
 
 
+@app.get("/api/departments/{id}/table.csv")
+def table(id: str, request: Request):
+    _, doc, _ = request.app.state.store.read(id)
+    return excel(doc)
+
+
+@app.get("/api/views/{key}/table.csv")
+def staff_table(key: str, request: Request):
+    return excel(desk.for_staff(request.app.state.store.by_key(key))["doc"])
+
+
+def excel(doc: dict) -> PlainTextResponse:
+    name = {"Content-Disposition": f'attachment; filename="smena-{doc["first"][:7]}.csv"'}
+    return PlainTextResponse(desk.table(doc), media_type="text/csv", headers=name)
+
+
 def ics(doc: dict, person: str) -> PlainTextResponse:
     doc["roster"][person]  # KeyError: not found
     name = {"Content-Disposition": 'attachment; filename="smena.ics"'}
