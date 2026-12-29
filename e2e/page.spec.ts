@@ -6,7 +6,8 @@ const test = base.extend<{ quiet: void }>({
     const trouble: string[] = []
     context.on('weberror', (e) => trouble.push(e.error().message))
     context.on('console', (m) => m.type() === 'error' && trouble.push(m.text()))
-    context.on('requestfailed', (r) => trouble.push(`${r.url()} ${r.failure()?.errorText}`))
+    // A page that is left stops its downloads: that is not a failure.
+    context.on('requestfailed', (r) => r.failure()?.errorText !== 'net::ERR_ABORTED' && trouble.push(`${r.url()} ${r.failure()?.errorText}`))
     context.on('request', (r) => /^(blob|data):|127\.0\.0\.1/.test(r.url()) || trouble.push(`a stranger: ${r.url()}`))
     context.on('response', (r) => r.status() >= 400 && r.request().resourceType() !== 'document' && trouble.push(`${r.status()} ${r.url()}`))
     await use()
