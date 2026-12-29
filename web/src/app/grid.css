@@ -47,7 +47,7 @@ thead .sum { vertical-align: bottom; text-align: right; padding: 8px 9px 6px; fo
 .sum.off { color: var(--bad-text); font-weight: 600; }
 tbody:last-child tr:last-child > * { padding-bottom: 12px; }
 /* The totals are also in the panel of a person: days are more important. */
-@container (max-width: 82em) { .sum:nth-last-child(-n + 3) { display: none; } .sum { padding: 0 10px 0 6px; } }
+@container (max-width: 82em) { .rest { display: none; } .sum { padding: 0 10px 0 6px; } }
 @container (max-width: 65em) { .sum { display: none; } }
 @container (max-width: 61em) { .who app-face { display: none; } .who { padding: 0 6px 0 12px; } .who button { white-space: normal; max-width: 125px; } }
 /* On a big screen the page itself scrolls, not a window inside it. */
