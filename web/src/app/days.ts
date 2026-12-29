@@ -11,18 +11,18 @@ import { dayName, dayOf, groupName, isWeekend, weekday } from './words';
   template: `
     <div class="strip" role="group" aria-label="День">
       @for (d of days(); track d.day) {
-        <button type="button" [class.weekend]="d.weekend" [class.hole]="d.hole" [attr.aria-pressed]="d.day === day()" [attr.aria-label]="d.name + (d.hole ? ', не хватает людей' : '')" (click)="day.set(d.day)"><small>{{ d.week }}</small>{{ d.day + 1 }}</button>
+        <button type="button" [class.weekend]="d.weekend" [class.hole]="d.hole" [attr.aria-pressed]="d.day === day()" [attr.aria-label]="d.name + (d.hole ? ', бракує людей' : '')" (click)="day.set(d.day)"><small>{{ d.week }}</small>{{ d.day + 1 }}</button>
       }
     </div>
     <h2>{{ name() }}</h2>
     @for (s of shifts(); track s.shift) {
       <section [class.night]="s.shift === 2">
-        <h3>{{ s.shift === 1 ? 'День, 8–20' : 'Ночь, 20–8' }}</h3>
+        <h3>{{ s.shift === 1 ? 'День, 8–20' : 'Ніч, 20–8' }}</h3>
         @for (g of s.groups; track g.id) {
-          <button type="button" class="count" [class.less]="g.cover.have < g.cover.need || !g.cover.senior" (click)="desk.pick.set({ kind: 'cover', group: g.id, day: day(), shift: s.shift })">{{ g.name }}: {{ g.cover.have }} из {{ g.cover.need }}@if (!g.cover.senior) {, нет старшей}</button>
+          <button type="button" class="count" [class.less]="g.cover.have < g.cover.need || !g.cover.senior" (click)="desk.pick.set({ kind: 'cover', group: g.id, day: day(), shift: s.shift })">{{ g.name }}: {{ g.cover.have }} із {{ g.cover.need }}@if (!g.cover.senior) {, немає старшої}</button>
           <ul>
             @for (p of g.people; track p.id) {
-              <li><button type="button" (click)="desk.pick.set({ kind: 'cell', person: p.id, day: day() })"><app-face [id]="p.id" [name]="p.name" [doctor]="g.id === 'doctors'" /><span>{{ p.name }}@if (p.senior) { <small>старшая смены</small> }</span></button></li>
+              <li><button type="button" (click)="desk.pick.set({ kind: 'cell', person: p.id, day: day() })"><app-face [id]="p.id" [name]="p.name" [doctor]="g.id === 'doctors'" /><span>{{ p.name }}@if (p.senior) { <small>старша зміни</small> }</span></button></li>
             }
           </ul>
         }

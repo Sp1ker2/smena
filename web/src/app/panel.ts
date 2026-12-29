@@ -9,73 +9,73 @@ import { dayName, shiftName } from './words';
   imports: [Face],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <button type="button" class="close" aria-label="Закрыть" (click)="desk.pick.set(null)">×</button>
+    <button type="button" class="close" aria-label="Закрити" (click)="desk.pick.set(null)">×</button>
     @if (person(); as p) {
       <div class="head"><app-face [id]="p.id" [name]="p.name" [doctor]="p.group === 'doctors'" /><h2>{{ p.name }}</h2></div>
     }
     @if (cell(); as c) {
-      <p>{{ c.date }}: <b>{{ c.away ? (c.away.kind === 'ill' ? 'болеет' : 'в отпуске') : name[c.shift] }}</b></p>
+      <p>{{ c.date }}: <b>{{ c.away ? (c.away.kind === 'ill' ? 'хворіє' : 'у відпустці') : name[c.shift] }}</b></p>
       @for (e of c.errors; track e) { <p class="error">{{ e }}</p> }
       @if (c.away) {
-        <button type="button" class="wide" (click)="desk.change({ kind: 'return', person: c.person, day: c.day })">{{ c.away.kind === 'ill' ? 'Уже здоров' : 'Отменить отпуск' }}</button>
+        <button type="button" class="wide" (click)="desk.change({ kind: 'return', person: c.person, day: c.day })">{{ c.away.kind === 'ill' ? 'Уже одужав' : 'Скасувати відпустку' }}</button>
       } @else {
-        <div class="seg" role="group" aria-label="Смена">
+        <div class="seg" role="group" aria-label="Зміна">
           @for (s of shifts; track s) { <button type="button" [attr.aria-pressed]="c.shift === s" (click)="desk.change({ kind: 'shift', person: c.person, day: c.day, shift: s })">{{ name[s] }}</button> }
         </div>
-        @if (c.pinned) { <p>Закреплено: расчёт не тронет этот день. <button type="button" class="link" (click)="desk.change({ kind: 'unpin', person: c.person, day: c.day })">Открепить</button></p> }
-        <h3>Просьба сотрудника</h3>
-        <div class="seg" role="group" aria-label="Просьба">
+        @if (c.pinned) { <p>Закріплено: розрахунок не зачепить цей день. <button type="button" class="link" (click)="desk.change({ kind: 'unpin', person: c.person, day: c.day })">Відкріпити</button></p> }
+        <h3>Прохання працівника</h3>
+        <div class="seg" role="group" aria-label="Прохання">
           @for (s of shifts; track s) { <button type="button" [attr.aria-pressed]="c.wish === s" (click)="desk.change({ kind: 'wish', person: c.person, day: c.day, want: c.wish === s ? null : s })">{{ name[s] }}</button> }
         </div>
-        <h3>Не выйдет на работу</h3>
-        <label>по какое число <select #to>@for (d of c.rest; track d) { <option [value]="d" [selected]="d === c.day + 4">{{ d + 1 }}</option> }</select></label>
+        <h3>Не вийде на роботу</h3>
+        <label>по яке число <select #to>@for (d of c.rest; track d) { <option [value]="d" [selected]="d === c.day + 4">{{ d + 1 }}</option> }</select></label>
         <div class="row">
-          <button type="button" class="plain" (click)="away(c.person, c.day, to.value, 'ill')">Заболел</button>
-          <button type="button" class="plain" (click)="away(c.person, c.day, to.value, 'vacation')">Отпуск</button>
+          <button type="button" class="plain" (click)="away(c.person, c.day, to.value, 'ill')">Захворів</button>
+          <button type="button" class="plain" (click)="away(c.person, c.day, to.value, 'vacation')">Відпустка</button>
         </div>
         @if (c.shift) {
-          <h3>С кем поменяться сменой</h3>
+          <h3>З ким помінятися зміною</h3>
           @if (trades(); as l) {
             <ul>
               @for (s of l; track s.person + s.day) {
                 <li>
-                  <span><b>{{ who(s.person) }}</b><small>взамен {{ date(s.day) }}, {{ name[s.shift] }}{{ s.notes.length ? '; ' + s.notes.join(', ') : '' }}</small></span>
-                  <button type="button" class="plain" [attr.aria-label]="'Поменять: ' + who(s.person) + ', ' + date(s.day)" (click)="desk.change({ kind: 'swap', person: c.person, day: c.day, other: s.person, to: s.day })">Поменять</button>
+                  <span><b>{{ who(s.person) }}</b><small>натомість {{ date(s.day) }}, {{ name[s.shift] }}{{ s.notes.length ? '; ' + s.notes.join(', ') : '' }}</small></span>
+                  <button type="button" class="plain" [attr.aria-label]="'Поміняти: ' + who(s.person) + ', ' + date(s.day)" (click)="desk.change({ kind: 'swap', person: c.person, day: c.day, other: s.person, to: s.day })">Поміняти</button>
                 </li>
-              } @empty { <li>Без нарушения правил не с кем</li> }
+              } @empty { <li>Без порушення правил немає з ким</li> }
             </ul>
-          } @else { <p>Проверяем правила…</p> }
+          } @else { <p>Перевіряємо правила…</p> }
         }
       }
     } @else if (about(); as a) {
       <dl>
-        <dt>Часы</dt><dd>{{ a.hours }} при норме {{ a.norm }}</dd>
-        <dt>Ночные смены</dt><dd>{{ a.nights }}, поровну было бы {{ comma(a.fair_nights) }}</dd>
-        <dt>Рабочие выходные</dt><dd>{{ a.weekends }}, поровну {{ comma(a.fair_weekends) }}</dd>
-        @if (!desk.viewer()) { <dt>Просьбы</dt><dd>{{ a.wishes ? 'выполнено ' + a.granted + ' из ' + a.wishes : 'нет' }}</dd> }
-        @if (a.changed.length) { <dt>Изменено после публикации</dt><dd>{{ days(a.changed) }}</dd> }
+        <dt>Години</dt><dd>{{ a.hours }} за норми {{ a.norm }}</dd>
+        <dt>Нічні зміни</dt><dd>{{ a.nights }}, порівну було б {{ comma(a.fair_nights) }}</dd>
+        <dt>Робочі вихідні</dt><dd>{{ a.weekends }}, порівну {{ comma(a.fair_weekends) }}</dd>
+        @if (!desk.viewer()) { <dt>Прохання</dt><dd>{{ a.wishes ? 'виконано ' + a.granted + ' із ' + a.wishes : 'немає' }}</dd> }
+        @if (a.changed.length) { <dt>Змінено після публікації</dt><dd>{{ days(a.changed) }}</dd> }
       </dl>
-      <a class="wide" [href]="'/api/' + desk.path() + '/people/' + a.id + '.ics'" download>Смены в календарь телефона</a>
+      <a class="wide" [href]="'/api/' + desk.path() + '/people/' + a.id + '.ics'" download>Зміни в календар телефона</a>
     } @else if (cover(); as c) {
       <h2>{{ c.date }}, {{ name[c.shift] }}</h2>
-      <p>{{ c.group === 'doctors' ? 'Врачей' : 'Медсестёр' }} {{ c.have }}, нужно {{ c.need }}.
-        @if (!desk.viewer()) { <span class="need"><button type="button" class="plain" aria-label="Нужно меньше" [disabled]="!c.need" (click)="desk.change({ kind: 'need', group: c.group, day: c.day, shift: c.shift, count: c.need - 1 })">−</button><button type="button" class="plain" aria-label="Нужно больше" [disabled]="c.need > 8" (click)="desk.change({ kind: 'need', group: c.group, day: c.day, shift: c.shift, count: c.need + 1 })">+</button></span> }</p>
-      @if (!c.senior) { <p class="error">В смене нет старшей</p> }
+      <p>{{ c.group === 'doctors' ? 'Лікарів' : 'Медсестер' }} {{ c.have }}, потрібно {{ c.need }}.
+        @if (!desk.viewer()) { <span class="need"><button type="button" class="plain" aria-label="Потрібно менше" [disabled]="!c.need" (click)="desk.change({ kind: 'need', group: c.group, day: c.day, shift: c.shift, count: c.need - 1 })">−</button><button type="button" class="plain" aria-label="Потрібно більше" [disabled]="c.need > 8" (click)="desk.change({ kind: 'need', group: c.group, day: c.day, shift: c.shift, count: c.need + 1 })">+</button></span> }</p>
+      @if (!c.senior) { <p class="error">У зміні немає старшої</p> }
       @if (desk.viewer()) {
-        <h3>Кто работает</h3>
-        <ul>@for (p of c.there; track p.id) { <li><b>{{ p.name }}</b></li> } @empty { <li>Никого</li> }</ul>
+        <h3>Хто працює</h3>
+        <ul>@for (p of c.there; track p.id) { <li><b>{{ p.name }}</b></li> } @empty { <li>Нікого</li> }</ul>
       } @else {
-      <h3>Кто может выйти</h3>
+      <h3>Хто може вийти</h3>
       @if (list(); as l) {
         <ul>
           @for (s of l; track s.person) {
             <li [class.no]="!s.ok">
               <span><b>{{ who(s.person) }}</b><small>{{ s.ok ? s.notes.join(', ') : s.why }}</small></span>
-              @if (s.ok) { <button type="button" class="plain" (click)="desk.change({ kind: 'shift', person: s.person, day: c.day, shift: c.shift })">Поставить</button> }
+              @if (s.ok) { <button type="button" class="plain" (click)="desk.change({ kind: 'shift', person: s.person, day: c.day, shift: c.shift })">Поставити</button> }
             </li>
           }
         </ul>
-      } @else { <p>Проверяем правила…</p> }
+      } @else { <p>Перевіряємо правила…</p> }
       }
     }`,
   styles: `

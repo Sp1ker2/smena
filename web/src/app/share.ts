@@ -9,19 +9,19 @@ export const ONLY_HERE = new InjectionToken<boolean>('only here', { factory: () 
   selector: 'app-share',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <button type="button" class="plain" [disabled]="desk.planning()" (click)="show()">Показать сотрудникам</button>
+    <button type="button" class="plain" [disabled]="desk.planning()" (click)="show()">Показати працівникам</button>
     <dialog #box aria-labelledby="share" (click)="$event.target === box && box.close()">
       <div>
-        <h2 id="share">Ссылка для сотрудников</h2>
-        <p>По ней виден последний опубликованный график, и каждый может забрать свои смены в календарь. Изменить ничего нельзя, причин отсутствия и чужих просьб там нет.</p>
-        @if (here) { <p><b>Здесь нет сервера, поэтому ссылка откроется только в этом браузере.</b> Чтобы её могли открыть коллеги, нужна полная версия.</p> }
-        <input #field readonly aria-label="Ссылка" [value]="link()" (focus)="field.select()">
+        <h2 id="share">Посилання для працівників</h2>
+        <p>За ним видно останній опублікований графік, і кожен може забрати свої зміни в календар. Змінити нічого не можна, причин відсутності й чужих прохань там немає.</p>
+        @if (here) { <p><b>Тут немає сервера, тому посилання відкриється лише в цьому браузері.</b> Щоб його могли відкрити колеги, потрібна повна версія.</p> }
+        <input #field readonly aria-label="Посилання" [value]="link()" (focus)="field.select()">
         <div class="row">
-          <button type="button" class="main" [disabled]="!link()" (click)="copy(field)">{{ copied() ? 'Скопировано' : 'Скопировать' }}</button>
-          <button type="button" class="plain" (click)="box.close()">Закрыть</button>
+          <button type="button" class="main" [disabled]="!link()" (click)="copy(field)">{{ copied() ? 'Скопійовано' : 'Скопіювати' }}</button>
+          <button type="button" class="plain" (click)="box.close()">Закрити</button>
         </div>
         @if (problem()) { <p class="problem" role="alert">{{ problem() }}</p> }
-        <p class="soft">Ссылка попала не к тем? <button type="button" class="link" [disabled]="!link()" (click)="load(true)">Сменить её</button>@if (changed()) { <span role="status"> Готово, старая больше не открывается.</span> }</p>
+        <p class="soft">Посилання потрапило не до тих? <button type="button" class="link" [disabled]="!link()" (click)="load(true)">Змінити його</button>@if (changed()) { <span role="status"> Готово, старе більше не відкривається.</span> }</p>
       </div>
     </dialog>`,
   styles: `

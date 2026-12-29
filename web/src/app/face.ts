@@ -30,7 +30,8 @@ export class Face {
       wall: take(['#ffd9a8', '#cfe3ff', '#ffd0d6', '#d9f0c8', '#e4d6ff'], 1),
       skin: take(['#ffd9bd', '#f2bd94', '#c98a5e', '#ffe3cf'], 4),
       hair: take(['#3a2a24', '#8a4b22', '#d99a3d', '#1d1b26', '#a8a3ad', '#b5432b'], 7),
-      long: !/^(Тимур|Игорь|Павел|Роман|Максим|Артём)/.test(this.name()),
+      // Departments saved before still have Russian names.
+      long: !/^(Тарас|Ігор|Павло|Роман|Максим|Артем|Тимур|Игорь|Павел|Артём)/.test(this.name()),
       glasses: h % 4 === 0,
       smile: take(['M16.5 23.5q3.5 3 7 0', 'M17 24q3 1.5 6 0', 'M17 24h6'], 10),
     };

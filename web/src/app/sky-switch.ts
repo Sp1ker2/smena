@@ -5,7 +5,7 @@ import { dark, toggleTheme } from './theme';
 @Component({
   selector: 'app-sky-switch',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `<button type="button" role="switch" aria-label="Тёмная тема" title="Тёмная тема" [attr.aria-checked]="dark()" (click)="toggle()">
+  template: `<button type="button" role="switch" aria-label="Темна тема" title="Темна тема" [attr.aria-checked]="dark()" (click)="toggle()">
     <svg viewBox="0 0 64 32" aria-hidden="true">
       <g class="stars"><circle cx="12" cy="9" r="1.3" /><circle cx="22" cy="19" r="1" /><circle cx="30" cy="8" r="1.5" /><circle cx="13" cy="23" r="1" /></g>
       <path class="cloud" d="M38 25h16a5 5 0 0 0 0-10 7 7 0 0 0-13-1 5.5 5.5 0 0 0-3 11z" />

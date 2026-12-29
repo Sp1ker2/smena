@@ -2,10 +2,10 @@ import { alone, dayName, holes, isWeekend, dayOf, lines, monthName, plural } fro
 
 describe('words', () => {
   it('names days and months', () => {
-    expect(monthName('2027-03-01')).toBe('март 2027');
-    expect(dayName('2027-03-01', 6)).toContain('7 марта');
+    expect(monthName('2027-03-01')).toBe('березень 2027');
+    expect(dayName('2027-03-01', 6)).toContain('7 березня');
     expect([4, 5, 6, 7].map((d) => isWeekend(dayOf('2027-03-01', d)))).toEqual([false, true, true, false]);
-    expect([1, 3, 11, 22].map((n) => plural(n, 'место', 'места', 'мест'))).toEqual(['место', 'места', 'мест', 'места']);
+    expect([1, 3, 11, 22].map((n) => plural(n, 'місце', 'місця', 'місць'))).toEqual(['місце', 'місця', 'місць', 'місця']);
   });
 
   it('counts empty places, extra people do not fill others', () => {

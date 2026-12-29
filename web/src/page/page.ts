@@ -8,15 +8,15 @@ import { inside } from './inside';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [App],
   template: `
-    <p class="where soft"><span>Работает в вашем браузере, без сервера</span> <a href="https://sp1ker2.github.io/" target="_top">Все проекты</a></p>
+    <p class="where soft"><span>Працює у вашому браузері, без сервера</span> <a href="https://sp1ker2.github.io/" target="_top">Усі проєкти</a></p>
     <app-root />
     @if (inside.broken()) {
-      <p class="wait" role="alert">Не удалось загрузить Python. Проверьте связь. Нужен браузер не старше 2023 года. <button type="button" class="link" (click)="again()">Попробовать ещё раз</button></p>
+      <p class="wait" role="alert">Не вдалося завантажити Python. Перевірте зв’язок. Потрібен браузер, не старший за 2023 рік. <button type="button" class="link" (click)="again()">Спробувати ще раз</button></p>
     } @else if (inside.waiting(); as w) {
       <div class="wait" role="status">
-        <p>{{ w.what === 'python' ? 'Загружаем Python в ваш браузер' : 'Загружаем расчёт' }}: {{ w.percent }} %</p>
+        <p>{{ w.what === 'python' ? 'Завантажуємо Python у ваш браузер' : 'Завантажуємо розрахунок' }}: {{ w.percent }} %</p>
         <progress max="100" [value]="w.percent"></progress>
-        <small>Это нужно один раз. Ваше действие выполнится сразу после этого.</small>
+        <small>Це потрібно один раз. Ваша дія виконається одразу після цього.</small>
       </div>
     }`,
   styles: `

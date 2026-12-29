@@ -15,10 +15,10 @@ interface Cell { shift: Shift; class: string; title: string }
       <table [class.arrive]="desk.arrived()" [class.drawing]="desk.planning()" (keydown)="keys($event)">
         <thead>
           <tr>
-            <th scope="col" class="who">Сотрудник</th>
+            <th scope="col" class="who">Працівник</th>
             @for (d of past(); track $index) { <th scope="col" class="past"><b>{{ d.number }}</b>{{ d.week }}</th> }
             @for (d of days(); track $index) { <th scope="col" [class.weekend]="d.weekend"><b>{{ d.number }}</b>{{ d.week }}</th> }
-            <th scope="col" class="sum">Часы</th><th scope="col" class="sum rest">Ночи</th><th scope="col" class="sum rest">Выходные</th>@if (!desk.viewer()) { <th scope="col" class="sum rest private">Просьбы</th> }
+            <th scope="col" class="sum">Години</th><th scope="col" class="sum rest">Ночі</th><th scope="col" class="sum rest">Вихідні</th>@if (!desk.viewer()) { <th scope="col" class="sum rest private">Прохання</th> }
           </tr>
         </thead>
         @for (g of groups(); track g.id) {
@@ -29,7 +29,7 @@ interface Cell { shift: Shift; class: string; title: string }
                 <th scope="row" class="who">
                   <button type="button" (click)="desk.pick.set({ kind: 'person', person: p.person.id })">
                     <app-face [id]="p.person.id" [name]="p.person.name" [doctor]="g.id === 'doctors'" />
-                    <span>{{ p.person.name }}@if (p.person.senior) { <small>старшая смены</small> } @else if (p.person.share < 1) { <small>полставки</small> }</span>
+                    <span>{{ p.person.name }}@if (p.person.senior) { <small>старша зміни</small> } @else if (p.person.share < 1) { <small>пів ставки</small> }</span>
                   </button>
                 </th>
                 @for (c of p.before; track $index) { <td class="past"><i [class]="'s' + c.shift" role="img" [attr.aria-label]="c.title" [title]="c.title">{{ c.shift === 1 ? 'Д' : c.shift === 2 ? 'Н' : '' }}</i></td> }
@@ -39,9 +39,9 @@ interface Cell { shift: Shift; class: string; title: string }
                   </td>
                 }
                 @if (!desk.planning()) {
-                  <td class="sum" [class.off]="p.hoursOff">{{ p.about.hours }}<small> из {{ p.about.norm }}</small></td>
+                  <td class="sum" [class.off]="p.hoursOff">{{ p.about.hours }}<small> із {{ p.about.norm }}</small></td>
                   <td class="sum rest">{{ p.about.nights }}</td><td class="sum rest">{{ p.about.weekends }}</td>
-                  @if (!desk.viewer()) { <td class="sum rest private">@if (p.about.wishes) { {{ p.about.granted }}<small> из {{ p.about.wishes }}</small> }</td> }
+                  @if (!desk.viewer()) { <td class="sum rest private">@if (p.about.wishes) { {{ p.about.granted }}<small> із {{ p.about.wishes }}</small> }</td> }
                 }
               </tr>
             }
@@ -109,8 +109,8 @@ export class Grid {
           if (wish !== undefined) names.push(wish === shift ? 'granted' : 'wish');
           if (pick?.kind === 'cell' && pick.person === person.id && pick.day === d) names.push('picked');
           const title = [
-            `${person.name}, ${dayName(doc.first, d)}: ${away ? (away.kind === 'ill' ? 'болеет' : 'отпуск') : shiftName[shift]}`,
-            wish !== undefined && `просьба: ${shiftName[wish]}`, pins.has(key) && 'закреплено', changed && 'изменено после публикации', error,
+            `${person.name}, ${dayName(doc.first, d)}: ${away ? (away.kind === 'ill' ? 'хворіє' : 'відпустка') : shiftName[shift]}`,
+            wish !== undefined && `прохання: ${shiftName[wish]}`, pins.has(key) && 'закріплено', changed && 'змінено після публікації', error,
           ].filter(Boolean).join('; ');
           return { shift, class: names.join(' '), title };
         });
@@ -122,14 +122,14 @@ export class Grid {
       });
       const cover = ([1, 2] as const).map((shift) => ({
         shift,
-        name: shift === 1 ? 'Днём' : 'Ночью',
+        name: shift === 1 ? 'Удень' : 'Уночі',
         cells: doc.need[id]!.map((need, d) => {
           const there = people.filter((p) => p.cells[d]!.shift === shift);
           const have = there.length;
           const senior = there.filter((p) => p.person.senior).length >= (doc.seniors[id] ?? 0);
           const state = have < need[shift - 1]! ? 'less' : !senior ? 'alone' : have > need[shift - 1]! ? 'more' : 'enough';
           const picked = pick?.kind === 'cover' && pick.group === id && pick.day === d && pick.shift === shift;
-          return { have, class: `count ${state}${picked ? ' picked' : ''}`, title: `${dayName(doc.first, d)}, ${shiftName[shift]}: ${have} из ${need[shift - 1]}${senior ? '' : ', нет старшей'}` };
+          return { have, class: `count ${state}${picked ? ' picked' : ''}`, title: `${dayName(doc.first, d)}, ${shiftName[shift]}: ${have} із ${need[shift - 1]}${senior ? '' : ', немає старшої'}` };
         }),
       }));
       return { id, name: groupName[id] ?? id, people, cover };

@@ -43,7 +43,7 @@ class Inside {
 
   private stop() {
     this.broken.set(true);
-    const sorry = JSON.stringify({ error: 'Не удалось загрузить Python. Проверьте связь и обновите страницу.' });
+    const sorry = JSON.stringify({ error: 'Не вдалося завантажити Python. Перевірте зв’язок і оновіть сторінку.' });
     this.answers.forEach((answer) => answer({ status: 503, text: sorry, name: '' }));
     this.answers.clear();
     if (this.planning()) this.hear('{"stage":"failed"}');

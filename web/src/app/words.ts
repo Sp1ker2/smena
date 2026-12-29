@@ -1,7 +1,7 @@
 import type { Cover, Shift } from './types';
 
-export const shiftName: Record<Shift, string> = { 0: 'выходной', 1: 'день', 2: 'ночь' };
-export const groupName: Record<string, string> = { doctors: 'Врачи', nurses: 'Медсёстры' };
+export const shiftName: Record<Shift, string> = { 0: 'вихідний', 1: 'день', 2: 'ніч' };
+export const groupName: Record<string, string> = { doctors: 'Лікарі', nurses: 'Медсестри' };
 
 export function plural(n: number, one: string, few: string, many: string): string {
   const [d, h] = [n % 10, n % 100];
@@ -13,11 +13,11 @@ export function dayOf(first: string, day: number): Date {
   const [y, m] = first.split('-').map(Number) as [number, number];
   return new Date(y, m - 1, 1 + day);
 }
-const long = new Intl.DateTimeFormat('ru', { day: 'numeric', month: 'long', weekday: 'short' });
+const long = new Intl.DateTimeFormat('uk', { day: 'numeric', month: 'long', weekday: 'short' });
 export const dayName = (first: string, day: number) => long.format(dayOf(first, day));
-export const weekday = (d: Date) => ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'][d.getDay()]!;
+export const weekday = (d: Date) => ['нд', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'][d.getDay()]!;
 export const isWeekend = (d: Date) => d.getDay() % 6 === 0;
-export const monthName = (first: string) => new Intl.DateTimeFormat('ru', { month: 'long', year: 'numeric' }).format(dayOf(first, 0)).replace(' г.', '');
+export const monthName = (first: string) => new Intl.DateTimeFormat('uk', { month: 'long', year: 'numeric' }).format(dayOf(first, 0)).replace(' р.', '');
 
 /** Places for people that nobody has taken. */
 export function holes(cover: Record<string, [Cover, Cover][]>): number {

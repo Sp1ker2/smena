@@ -16,10 +16,10 @@ async function ask<T>(path: string, body?: unknown): Promise<T> {
   try {
     response = await fetch(`/api/${path}`, body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   } catch {
-    throw new Refused('Нет связи с сервером. Проверьте интернет.');
+    throw new Refused('Немає зв’язку із сервером. Перевірте інтернет.');
   }
   const data = await response.json().catch(() => null);
-  if (!response.ok || !data) throw new Refused(typeof data?.error === 'string' ? data.error : 'Сервер не ответил. Попробуйте ещё раз.', response.status);
+  if (!response.ok || !data) throw new Refused(typeof data?.error === 'string' ? data.error : 'Сервер не відповів. Спробуйте ще раз.', response.status);
   return data as T;
 }
 
@@ -126,7 +126,7 @@ export class Desk {
     this.stage.set('waiting');
     const source = (this.source = new EventSource(`/api/departments/${d.id}/plan?mode=${mode}`));
     source.onmessage = (e) => this.hear(JSON.parse(e.data) as News);
-    source.onerror = () => this.finish('Связь прервалась, расчёт остановлен. Запустите его ещё раз.');
+    source.onerror = () => this.finish('Зв’язок перервався, розрахунок зупинено. Запустіть його ще раз.');
   }
 
   stop(): void { this.finish(''); }
@@ -140,11 +140,11 @@ export class Desk {
       this.arrived.set(true);
       setTimeout(() => this.arrived.set(false), 1600);
     });
-    if (news.stage === 'failed') void this.finish('Расчёт не удался. Попробуйте ещё раз.');
-    if (news.stage === 'conflict') void this.finish('График изменили в другом окне, пока шёл расчёт. Показываем новый.');
+    if (news.stage === 'failed') void this.finish('Розрахунок не вдався. Спробуйте ще раз.');
+    if (news.stage === 'conflict') void this.finish('Графік змінили в іншому вікні, поки тривав розрахунок. Показуємо новий.');
     if (news.stage === 'impossible') {
       const who = this.now()!.doc.people.find((p) => p.id === news.person)?.name;
-      void this.finish(`Закреплённые вручную смены нарушают правила: ${who}. Снимите часть закреплений.`);
+      void this.finish(`Закріплені вручну зміни порушують правила: ${who}. Зніміть частину закріплень.`);
     }
   }
 
