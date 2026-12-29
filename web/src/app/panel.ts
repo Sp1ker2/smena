@@ -52,15 +52,19 @@ import { dayName, shiftName } from './words';
         <dt>Часы</dt><dd>{{ a.hours }} при норме {{ a.norm }}</dd>
         <dt>Ночные смены</dt><dd>{{ a.nights }}, поровну было бы {{ comma(a.fair_nights) }}</dd>
         <dt>Рабочие выходные</dt><dd>{{ a.weekends }}, поровну {{ comma(a.fair_weekends) }}</dd>
-        <dt>Просьбы</dt><dd>{{ a.wishes ? 'выполнено ' + a.granted + ' из ' + a.wishes : 'нет' }}</dd>
+        @if (!desk.viewer()) { <dt>Просьбы</dt><dd>{{ a.wishes ? 'выполнено ' + a.granted + ' из ' + a.wishes : 'нет' }}</dd> }
         @if (a.changed.length) { <dt>Изменено после публикации</dt><dd>{{ days(a.changed) }}</dd> }
       </dl>
-      <a class="wide" [href]="'/api/departments/' + desk.now()!.id + '/people/' + a.id + '.ics'" download>Смены в календарь телефона</a>
+      <a class="wide" [href]="'/api/' + desk.path() + '/people/' + a.id + '.ics'" download>Смены в календарь телефона</a>
     } @else if (cover(); as c) {
       <h2>{{ c.date }}, {{ name[c.shift] }}</h2>
       <p>{{ c.group === 'doctors' ? 'Врачей' : 'Медсестёр' }} {{ c.have }}, нужно {{ c.need }}.
-        <span class="need"><button type="button" class="plain" aria-label="Нужно меньше" [disabled]="!c.need" (click)="desk.change({ kind: 'need', group: c.group, day: c.day, shift: c.shift, count: c.need - 1 })">−</button><button type="button" class="plain" aria-label="Нужно больше" [disabled]="c.need > 8" (click)="desk.change({ kind: 'need', group: c.group, day: c.day, shift: c.shift, count: c.need + 1 })">+</button></span></p>
+        @if (!desk.viewer()) { <span class="need"><button type="button" class="plain" aria-label="Нужно меньше" [disabled]="!c.need" (click)="desk.change({ kind: 'need', group: c.group, day: c.day, shift: c.shift, count: c.need - 1 })">−</button><button type="button" class="plain" aria-label="Нужно больше" [disabled]="c.need > 8" (click)="desk.change({ kind: 'need', group: c.group, day: c.day, shift: c.shift, count: c.need + 1 })">+</button></span> }</p>
       @if (!c.senior) { <p class="error">В смене нет старшей</p> }
+      @if (desk.viewer()) {
+        <h3>Кто работает</h3>
+        <ul>@for (p of c.there; track p.id) { <li><b>{{ p.name }}</b></li> } @empty { <li>Никого</li> }</ul>
+      } @else {
       <h3>Кто может выйти</h3>
       @if (list(); as l) {
         <ul>
@@ -72,6 +76,7 @@ import { dayName, shiftName } from './words';
           }
         </ul>
       } @else { <p>Проверяем правила…</p> }
+      }
     }`,
   styles: `
     :host { position: relative; animation: slide .28s cubic-bezier(.2, .9, .3, 1); display: grid; gap: 10px; align-content: start; background: var(--card); border-radius: 14px; padding: 18px 20px 22px; max-height: calc(100dvh - 40px); overflow: auto; }
@@ -103,11 +108,11 @@ export class Panel {
   });
   protected readonly about = computed(() => {
     const p = this.desk.pick();
-    return p?.kind === 'person' ? this.desk.now()!.review.people.find((x) => x.id === p.person) : undefined;
+    return p?.kind === 'person' || (p?.kind === 'cell' && this.desk.viewer()) ? this.desk.now()!.review.people.find((x) => x.id === p.person) : undefined;
   });
   protected readonly cell = computed(() => {
     const p = this.desk.pick();
-    if (p?.kind !== 'cell') return null;
+    if (p?.kind !== 'cell' || this.desk.viewer()) return null;
     const doc = this.doc();
     const row = doc.roster[p.person]!;
     return {
@@ -122,13 +127,14 @@ export class Panel {
   protected readonly cover = computed(() => {
     const p = this.desk.pick();
     if (p?.kind !== 'cover') return null;
-    return { ...p, ...this.desk.now()!.review.cover[p.group]![p.day]![p.shift - 1]!, date: dayName(this.doc().first, p.day) };
+    return { ...p, ...this.desk.now()!.review.cover[p.group]![p.day]![p.shift - 1]!, date: dayName(this.doc().first, p.day), there: this.doc().people.filter((x) => x.group === p.group && this.doc().roster[x.id]![p.day] === p.shift) };
   });
 
   constructor() {
     effect(() => {
       const p = this.desk.pick();
       const now = this.desk.now(); // after every edit the advice is new
+      if (this.desk.viewer()) return;
       if (p?.kind === 'cell') untracked(() => {
         this.trades.set(null);
         if (!this.cell()?.shift) return;

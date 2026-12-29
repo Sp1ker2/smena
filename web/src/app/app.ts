@@ -5,12 +5,13 @@ import { Grid } from './grid';
 import { Panel } from './panel';
 import { Progress } from './progress';
 import { Scene } from './scene';
+import { Share } from './share';
 import { SkySwitch } from './sky-switch';
 import { alone, holes, monthName, plural } from './words';
 
 @Component({
   selector: 'app-root',
-  imports: [Days, Grid, Panel, Progress, Scene, SkySwitch],
+  imports: [Days, Grid, Panel, Progress, Scene, Share, SkySwitch],
   host: { '(document:keydown.escape)': 'close()' },
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -18,6 +19,7 @@ import { alone, holes, monthName, plural } from './words';
       <app-scene><h1>{{ d.doc.name }}</h1><p>График дежурств, {{ month() }}. 24 человека, день и ночь, отпуска и просьбы: алгоритм находит, кто когда выходит, и никто не работает без отдыха.</p></app-scene>
       <header>
         <div class="tools">
+          @if (desk.viewer()) { <app-sky-switch /> } @else {
           <button type="button" class="link" [disabled]="!d.undo || desk.planning()" (click)="desk.change({ kind: 'undo' })">Отменить</button>
           <button type="button" class="link" [disabled]="empty() || desk.planning()" (click)="desk.change({ kind: 'clear' })">Очистить</button>
           <app-sky-switch />
@@ -25,13 +27,16 @@ import { alone, holes, monthName, plural } from './words';
           @if (same()) { <button type="button" class="main" [disabled]="desk.planning()" (click)="desk.change({ kind: 'next' })">Следующий месяц</button> }
           @else if (d.doc.published) { <button type="button" class="main" [disabled]="desk.planning()" (click)="desk.plan('repair')">Закрыть дыры, меняя поменьше</button> }
           @else { <button type="button" class="main" [disabled]="desk.planning()" (click)="desk.plan('new')">{{ empty() ? 'Составить график' : 'Составить заново' }}</button> }
+          @if (d.doc.shown || d.doc.published) { <app-share /> }
+          }
         </div>
       </header>
 
       @if (desk.problem(); as p) { <p class="problem toast" role="alert">{{ p }} <button type="button" class="link" (click)="desk.problem.set('')">Понятно</button></p> }
       @if (desk.planning()) { <app-progress /> } @else {
         <p class="state" role="status">
-          @if (empty()) { График пуст. Нажмите «Составить график» или расставьте смены сами: щёлкните по клетке.@if (d.doc.before) { Бледным показан конец прошлого месяца: кто работал в последние дни, тот сначала отдохнёт.} }
+          @if (desk.viewer()) { Нажмите на своё имя: там ваши часы и смены для календаря телефона. }
+          @else if (empty()) { График пуст. Нажмите «Составить график» или расставьте смены сами: щёлкните по клетке.@if (d.doc.before) { Бледным показан конец прошлого месяца: кто работал в последние дни, тот сначала отдохнёт.} }
           @else {
             <b [class.bad]="missing()">{{ missing() ? 'Не хватает людей: ' + missing() + ' ' + places() : 'Все смены закрыты' }}.</b>
             @if (leaderless(); as n) { <b class="bad">Смен без старшей: {{ n }}.</b> }
@@ -51,9 +56,9 @@ import { alone, holes, monthName, plural } from './words';
         <app-grid [class.unseen]="!table()" /><app-days [class.unseen]="table()" />@if (panel()) { <button type="button" class="backdrop" tabindex="-1" aria-label="Закрыть панель" (click)="close()"></button><app-panel /> }</div>
 
       <ul class="legend" aria-label="Обозначения">
-        <li><i class="day">Д</i>день, 8–20</li><li><i class="night">Н</i>ночь, 20–8</li><li><i class="away"></i>отпуск</li><li><i class="ill"></i>болеет</li><li><i>♥</i>просьба выполнена</li><li><i>♡</i>не выполнена</li><li><i class="new"></i>изменено после публикации</li><li><i class="broken"></i>нарушено правило</li><li><i class="less">1</i>не хватает людей</li><li><i class="alone">2</i>нет старшей</li><li><i class="more">3</i>людей больше, чем нужно</li><li><i class="day pinned">Д</i>закреплено вручную</li>
+        <li><i class="day">Д</i>день, 8–20</li><li><i class="night">Н</i>ночь, 20–8</li>@if (!desk.viewer()) { <li><i class="away"></i>отпуск</li><li><i class="ill"></i>болеет</li><li><i>♥</i>просьба выполнена</li><li><i>♡</i>не выполнена</li><li><i class="new"></i>изменено после публикации</li><li><i class="broken"></i>нарушено правило</li> }<li><i class="less">1</i>не хватает людей</li><li><i class="alone">2</i>нет старшей</li><li><i class="more">3</i>людей больше, чем нужно</li>@if (!desk.viewer()) { <li><i class="day pinned">Д</i>закреплено вручную</li> }
       </ul>
-      <footer class="soft"><p>Люди и отделение придуманы. Это ваша личная копия: можно менять всё.</p><button type="button" class="link" [disabled]="desk.planning()" (click)="desk.fresh()">Начать с новой копии</button> <a href="https://github.com/Sp1ker2/smena">Как это сделано</a></footer>
+      <footer class="soft"><p>Люди и отделение придуманы. {{ desk.viewer() ? 'График меняет только старшая.' : 'Это ваша личная копия: можно менять всё.' }}</p>@if (!desk.viewer()) { <button type="button" class="link" [disabled]="desk.planning()" (click)="desk.fresh()">Начать с новой копии</button> } <a href="https://github.com/Sp1ker2/smena">Как это сделано</a></footer>
     } @else if (desk.problem()) {
       <p class="problem" role="alert">{{ desk.problem() }} <button type="button" class="link" (click)="desk.open()">Повторить</button> <button type="button" class="link" (click)="desk.fresh()">Открыть новое отделение</button></p>
     } @else { <p class="soft">Открываем отделение…</p> }`,

@@ -10,7 +10,7 @@ export interface Wish { person: string; day: number; want: Shift }
 export interface Result { cost: number; bound: number; columns: number; seconds: number; mode: 'new' | 'repair' }
 export interface Doc {
   name: string; first: string; before?: Roster; people: Person[]; need: Record<string, [number, number][]>; seniors: Record<string, number>;
-  absences: Absence[]; wishes: Wish[]; roster: Roster; pins: [string, number][]; published: Roster | null; result: Result | null;
+  absences: Absence[]; wishes: Wish[]; roster: Roster; pins: [string, number][]; published: Roster | null; shown?: unknown; result: Result | null;
 }
 export interface About {
   id: string; hours: number; norm: number; nights: number; fair_nights: number; weekends: number; fair_weekends: number;

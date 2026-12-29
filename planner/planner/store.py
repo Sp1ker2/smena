@@ -24,6 +24,9 @@ class Store:
                 department TEXT NOT NULL, version INTEGER NOT NULL, doc TEXT NOT NULL,
                 at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (department, version)
             ) WITHOUT ROWID;
+            CREATE TABLE IF NOT EXISTS views (
+                department TEXT PRIMARY KEY, key TEXT NOT NULL UNIQUE
+            ) WITHOUT ROWID;
         """)
 
     def create(self, doc: dict) -> str:
@@ -34,8 +37,26 @@ class Store:
                 "GROUP BY department HAVING max(at) < datetime('now', ?))",
                 (f"-{DAYS} days",),
             )
+            self.db.execute("DELETE FROM views WHERE department NOT IN (SELECT department FROM versions)")
             self._add(id, 1, doc)
         return id
+
+    def view_key(self, id: str, fresh: bool = False) -> str:
+        """The key for those who may only look. A fresh one makes the old one useless."""
+        with self.lock, self.db:
+            if not self.db.execute("SELECT 1 FROM versions WHERE department = ?", (id,)).fetchone():
+                raise KeyError(id)
+            if fresh:
+                self.db.execute("DELETE FROM views WHERE department = ?", (id,))
+            self.db.execute("INSERT OR IGNORE INTO views VALUES (?, ?)", (id, secrets.token_urlsafe(12)))
+            return self.db.execute("SELECT key FROM views WHERE department = ?", (id,)).fetchone()[0]
+
+    def by_key(self, key: str) -> dict:
+        with self.lock:
+            row = self.db.execute("SELECT department FROM views WHERE key = ?", (key,)).fetchone()
+        if not row:
+            raise KeyError(key)
+        return self.read(row[0])[1]
 
     def _add(self, id: str, version: int, doc: dict) -> None:
         self.db.execute(

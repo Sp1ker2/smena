@@ -159,6 +159,30 @@ def substitutes(doc: dict, group: str, day: int, shift: int) -> list[dict]:
     return sorted(out, key=lambda x: (not x["ok"], not x["leads"], x["score"]))
 
 
+def published(doc: dict) -> dict:
+    """The document as it was published last: a draft of the next month does not hide this month."""
+    if "shown" in doc:
+        return {k: v for k, v in doc.items() if k not in ("before", "shown")} | doc["shown"]
+    if doc["published"]:  # published before the snapshots were kept
+        return {**doc, "roster": doc["published"]}
+    raise Refused("Старшая ещё не опубликовала график. Загляните позже.")
+
+
+def for_staff(doc: dict) -> dict:
+    """What everybody in the department may see: who works when. Not who is ill and who asked for what."""
+    doc = published(doc)
+    about = review(doc)
+    private = {"wishes": 0, "granted": 0, "changed": []}
+    return {
+        "doc": {
+            **{k: doc[k] for k in ("name", "first", "people", "need", "seniors", "roster")},
+            **{k: doc[k] for k in ("before",) if k in doc},
+            **{"absences": [], "wishes": [], "pins": [], "published": doc["roster"], "result": None},
+        },
+        "review": {**about, "broken": [], "people": [{**p, **private} for p in about["people"]]},
+    }
+
+
 def exchange(doc: dict, person: str, day: int, other: str, to: int) -> dict[str, list[int]]:
     """Two people give each other a shift. Returns their new rows or says why it is not allowed."""
     who = {p["id"]: p for p in doc["people"]}
@@ -293,6 +317,7 @@ def edit(doc: dict, change: dict) -> dict:
     elif kind == "publish":
         doc["published"] = {k: list(v) for k, v in doc["roster"].items()}
         doc["pins"] = []
+        doc["shown"] = {k: doc[k] for k in ("first", "roster", "before", "absences", "need") if k in doc}
     elif kind == "clear":
         doc["roster"] = {k: [OFF] * days for k in doc["roster"]}
         doc["pins"], doc["published"], doc["result"] = [], None, None

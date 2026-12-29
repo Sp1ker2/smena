@@ -105,7 +105,7 @@ async def refused(_: Request, e: desk.Refused):
 
 @app.exception_handler(KeyError)
 async def nothing(_: Request, __: KeyError):
-    return JSONResponse({"error": "Такого отделения нет"}, 404)
+    return JSONResponse({"error": "Такого отделения нет или ссылку сменили"}, 404)
 
 
 def view(store: Store, id: str) -> dict:
@@ -158,9 +158,34 @@ def swaps(id: str, person: str, day: int, request: Request):
     return desk.swaps(doc, person, day)
 
 
+class Key(BaseModel):
+    fresh: bool = False
+
+
+@app.post("/api/departments/{id}/view")
+def share(id: str, body: Key, request: Request):
+    """A link for the staff: they see the published roster and cannot change anything."""
+    return {"key": request.app.state.store.view_key(id, body.fresh)}
+
+
+@app.get("/api/views/{key}")
+def look(key: str, request: Request):
+    # Without the id of the department: it is the right to edit.
+    return {"id": "", "version": 0, "undo": False, **desk.for_staff(request.app.state.store.by_key(key))}
+
+
+@app.get("/api/views/{key}/people/{person}.ics")
+def staff_calendar(key: str, person: str, request: Request):
+    return ics(desk.for_staff(request.app.state.store.by_key(key))["doc"], person)
+
+
 @app.get("/api/departments/{id}/people/{person}.ics")
 def calendar(id: str, person: str, request: Request):
     _, doc, _ = request.app.state.store.read(id)
+    return ics(doc, person)
+
+
+def ics(doc: dict, person: str) -> PlainTextResponse:
     doc["roster"][person]  # KeyError: not found
     name = {"Content-Disposition": 'attachment; filename="smena.ics"'}
     return PlainTextResponse(desk.calendar(doc, person), media_type="text/calendar", headers=name)

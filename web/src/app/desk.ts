@@ -9,7 +9,7 @@ class Refused extends Error {
 async function ask<T>(path: string, body?: unknown): Promise<T> {
   let response: Response;
   try {
-    response = await fetch(`/api/departments${path}`, body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    response = await fetch(`/api/${path}`, body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   } catch {
     throw new Refused('Нет связи с сервером. Проверьте интернет.');
   }
@@ -22,6 +22,8 @@ async function ask<T>(path: string, body?: unknown): Promise<T> {
 @Injectable({ providedIn: 'root' })
 export class Desk {
   readonly now = signal<Department | null>(null);
+  /** Opened by the link for the staff: everything is to be looked at, nothing to be changed. */
+  readonly viewer = signal(false);
   readonly problem = signal('');
   readonly pick = signal<Pick | null>(null);
   readonly stage = signal<News['stage'] | null>(null);
@@ -35,12 +37,41 @@ export class Desk {
   readonly planning = computed(() => this.stage() !== null);
   private source?: EventSource;
 
+  constructor() {
+    // A phone shows a page that was opened days ago: the roster must be of today.
+    document.addEventListener('visibilitychange', () => {
+      if (this.viewer() && !document.hidden) void this.look();
+    });
+  }
+
+  /** The place of this department on the server. */
+  path(): string {
+    return this.viewer() ? `views/${key()}` : `departments/${this.now()!.id}`;
+  }
+
+  private async look(): Promise<void> {
+    try {
+      this.now.set(await ask<Department>(`views/${key()}`));
+      this.problem.set('');
+    } catch (e) {
+      this.problem.set((e as Error).message);
+    }
+  }
+
+  /** The address for the staff. A fresh one closes the old one. */
+  async share(fresh: boolean): Promise<string> {
+    const { key } = await ask<{ key: string }>(`${this.path()}/view`, { fresh });
+    return `${location.origin}/v/${key}`;
+  }
+
   async open(): Promise<void> {
     this.problem.set('');
+    this.viewer.set(!!key());
+    if (this.viewer()) return this.look();
     const link = /^\/d\/([\w-]+)$/.exec(location.pathname)?.[1];
     const id = link ?? recall();
     try {
-      this.now.set(await (id ? ask<Department>(`/${id}`) : ask<Department>('', {})));
+      this.now.set(await (id ? ask<Department>(`departments/${id}`) : ask<Department>('departments', {})));
     } catch (e) {
       // An old department was deleted: make a new one, unless somebody gave a link.
       if ((e as Refused).status === 404 && !link) {
@@ -69,14 +100,14 @@ export class Desk {
 
   private async send(change: Change): Promise<boolean> {
     const d = this.now();
-    if (!d || this.planning()) return false;
+    if (!d || this.viewer() || this.planning()) return false;
     this.problem.set('');
     try {
-      this.now.set(await ask<Department>(`/${d.id}/edit`, { version: d.version, change }));
+      this.now.set(await ask<Department>(`departments/${d.id}/edit`, { version: d.version, change }));
       return true;
     } catch (e) {
       this.problem.set((e as Error).message);
-      if ((e as Refused).status === 409) this.now.set(await ask<Department>(`/${d.id}`).catch(() => d));
+      if ((e as Refused).status === 409) this.now.set(await ask<Department>(`departments/${d.id}`).catch(() => d));
       return false;
     }
   }
@@ -117,7 +148,7 @@ export class Desk {
     const d = this.now()!;
     this.problem.set(problem);
     try {
-      this.now.set(await ask<Department>(`/${d.id}`));
+      this.now.set(await ask<Department>(`departments/${d.id}`));
     } catch (e) {
       this.problem.set((e as Error).message);
     }
@@ -126,13 +157,15 @@ export class Desk {
   }
 
   substitutes(group: string, day: number, shift: number): Promise<Substitute[]> {
-    return ask(`/${this.now()!.id}/substitutes?group=${group}&day=${day}&shift=${shift}`);
+    return ask(`${this.path()}/substitutes?group=${group}&day=${day}&shift=${shift}`);
   }
 
   swaps(person: string, day: number): Promise<Swap[]> {
-    return ask(`/${this.now()!.id}/swaps?person=${person}&day=${day}`);
+    return ask(`${this.path()}/swaps?person=${person}&day=${day}`);
   }
 }
+
+const key = () => /^\/v\/([\w-]+)$/.exec(location.pathname)?.[1];
 
 function remember(id: string): void {
   try {

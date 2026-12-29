@@ -22,4 +22,12 @@ for s in planner site; do
 done
 check "planner cannot reach the internet" no "$(inside planner python -c "import urllib.request as r; r.urlopen('https://example.com', timeout=3)")"
 check "a department that was guessed" 404 "$(code "$url/api/departments/aaaaaaaaaaaa")"
+id=$(curl -s -X POST "$url/api/departments" | grep -oE '"id":"[^"]+"' | head -1 | cut -d'"' -f4)
+send() { code -X POST -H 'Content-Type: application/json' -d "$2" "$url/api/departments/$1"; }
+send "$id/edit" '{"version":1,"change":{"kind":"publish"}}' >/dev/null
+key=$(curl -s -X POST -H 'Content-Type: application/json' -d '{}' "$url/api/departments/$id/view" | cut -d'"' -f4)
+check "the staff can look" 200 "$(code "$url/api/views/$key")"
+check "the staff cannot edit" 404 "$(send "$key/edit" '{"version":2,"change":{"kind":"clear"}}')"
+check "the staff do not learn the link of the head" 0 "$(curl -s "$url/api/views/$key" | grep -cF -- "$id")"
+check "the staff do not learn who is ill" 0 "$(curl -s "$url/api/views/$key" | grep -cE '"(ill|vacation)"')"
 exit $bad
