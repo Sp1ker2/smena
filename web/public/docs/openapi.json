@@ -1,0 +1,2279 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "API Зміна",
+    "version": "1.0.0",
+    "description": "Усе, що робить сторінка: створити відділення, розставити зміни, скласти графік алгоритмом, забрати його в календар або в Excel.\n\nВходу за паролем немає. Ключ до відділення це його адреса: хто її знає, той і змінює графік. Тому не публікуйте її. Працівникам дають інший ключ, з ним можна лише дивитися. Якщо ключ загубити, відновити його не можна.\n\nДні рахуються від 0: перше число це 0. Зміна: 0 вихідний, 1 день (8–20), 2 ніч (20–8). Помилка має вигляд {\"error\": \"текст українською\"}, а хибні поля запиту {\"detail\"}.\n\nОбмеження: 20 запитів за секунду, 10 нових відділень за хвилину, 3 розрахунки одночасно. Далі відповідь 429. Тіло запиту до 4 КБ. Відділення, яке 30 днів не змінювали, сервер видаляє.",
+    "license": {
+      "name": "MIT",
+      "identifier": "MIT"
+    }
+  },
+  "servers": [
+    {
+      "url": "http://localhost:8120",
+      "description": "Проєкт, запущений у себе"
+    }
+  ],
+  "x-alive": "/healthz",
+  "x-accent": "light-dark(#c02750, #ff8fab)",
+  "tags": [
+    {
+      "name": "Відділення",
+      "description": "Нове відділення це копія прикладу: 24 вигадані людини, порожній графік на наступний місяць."
+    },
+    {
+      "name": "Графік",
+      "description": "Кожна правка має номер версії. Якщо хтось уже змінив графік, відповідь 409: прочитайте його знову. Сервер пам’ятає 50 останніх версій."
+    },
+    {
+      "name": "Для працівників",
+      "description": "Видно лише останній опублікований графік. Хто хворіє і хто про що просив, тут немає."
+    },
+    {
+      "name": "Файли",
+      "description": "Для календаря телефона (iCalendar) і для Excel (CSV)."
+    },
+    {
+      "name": "Сервер",
+      "description": ""
+    }
+  ],
+  "paths": {
+    "/api/departments": {
+      "post": {
+        "operationId": "createDepartment",
+        "tags": [
+          "Відділення"
+        ],
+        "summary": "Створити відділення",
+        "description": "Адреса в полі id. Збережіть її: іншого ключа немає.",
+        "security": [],
+        "responses": {
+          "201": {
+            "description": "Нове відділення.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Department"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/e429"
+          }
+        },
+        "x-gives": {
+          "/api/departments/{id}": "id"
+        }
+      }
+    },
+    "/api/departments/{id}": {
+      "get": {
+        "operationId": "readDepartment",
+        "tags": [
+          "Відділення"
+        ],
+        "summary": "Прочитати відділення",
+        "description": "Люди, графік і перевірка: порушення, діри, години.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Адреса відділення: кінець посилання /d/…",
+            "schema": {
+              "type": "string"
+            },
+            "example": "V9k2pQxT7mLa"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Усе про відділення.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Department"
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/e404"
+          },
+          "429": {
+            "$ref": "#/components/responses/e429"
+          }
+        }
+      }
+    },
+    "/api/departments/{id}/view": {
+      "post": {
+        "operationId": "share",
+        "tags": [
+          "Відділення"
+        ],
+        "summary": "Ключ для працівників",
+        "description": "Поки fresh дорівнює false, ключ той самий. З true сервер видає новий, а старий більше не діє.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Адреса відділення: кінець посилання /d/…",
+            "schema": {
+              "type": "string"
+            },
+            "example": "V9k2pQxT7mLa"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [],
+                "properties": {
+                  "fresh": {
+                    "type": "boolean",
+                    "description": "Замінити ключ",
+                    "example": false
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Сторінка для них відкривається за адресою /v/ключ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "key"
+                  ],
+                  "properties": {
+                    "key": {
+                      "type": "string",
+                      "example": "b3XwYt8RqLz0NcVh"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/e404"
+          },
+          "422": {
+            "$ref": "#/components/responses/e422"
+          },
+          "429": {
+            "$ref": "#/components/responses/e429"
+          }
+        },
+        "x-gives": {
+          "/api/views/{key}": "key"
+        }
+      }
+    },
+    "/api/departments/{id}/edit": {
+      "post": {
+        "operationId": "edit",
+        "tags": [
+          "Графік"
+        ],
+        "summary": "Змінити графік",
+        "description": "Правила відпочинку не заважають правці, але порушення одразу видно в review.broken.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Адреса відділення: кінець посилання /d/…",
+            "schema": {
+              "type": "string"
+            },
+            "example": "V9k2pQxT7mLa"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Edit"
+              },
+              "example": {
+                "version": 1,
+                "change": {
+                  "kind": "shift",
+                  "person": "n9",
+                  "day": 3,
+                  "shift": 1
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Відділення після правки, з новою версією.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Department"
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/e404"
+          },
+          "409": {
+            "$ref": "#/components/responses/e409"
+          },
+          "422": {
+            "$ref": "#/components/responses/e422"
+          },
+          "429": {
+            "$ref": "#/components/responses/e429"
+          }
+        }
+      }
+    },
+    "/api/departments/{id}/plan": {
+      "get": {
+        "operationId": "plan",
+        "tags": [
+          "Графік"
+        ],
+        "summary": "Скласти графік",
+        "description": "Алгоритм працює до 25 секунд і весь час надсилає, що вже знайшов (Server-Sent Events). Останній графік, done, зберігається сам, і версія зростає на 1. Якщо закрити з’єднання раніше, нічого не збережеться.\n\nЗакріплене вручну й відсутності не змінюються. Рахуються два графіки одночасно, решта чекає в черзі.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Адреса відділення: кінець посилання /d/…",
+            "schema": {
+              "type": "string"
+            },
+            "example": "V9k2pQxT7mLa"
+          },
+          {
+            "name": "mode",
+            "in": "query",
+            "required": false,
+            "description": "new: скласти заново. repair: закрити діри, змінюючи опублікований графік якнайменше",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "new",
+                "repair"
+              ]
+            },
+            "example": "new"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Почалося, далі йдуть повідомлення.",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/e404"
+          },
+          "429": {
+            "$ref": "#/components/responses/e429"
+          },
+          "422": {
+            "$ref": "#/components/responses/e422m"
+          }
+        },
+        "x-stream": {
+          "curl": "curl -N 'http://localhost:8120/api/departments/V9k2pQxT7mLa/plan?mode=new'",
+          "JavaScript": "const plan = new EventSource('/api/departments/V9k2pQxT7mLa/plan?mode=new')\nplan.onmessage = (e) => {\n  const news = JSON.parse(e.data)\n  console.log(news.stage, news.cost, 'не менше ніж', news.bound)\n  if (['done', 'impossible', 'failed', 'conflict'].includes(news.stage)) plan.close()\n}",
+          "Python": "import json\nimport httpx\n\nwith httpx.stream('GET', 'http://localhost:8120/api/departments/V9k2pQxT7mLa/plan', params={'mode': 'new'}, timeout=120) as plan:\n    for line in plan.iter_lines():\n        if line.startswith('data: '):\n            news = json.loads(line[6:])\n            print(news['stage'], news.get('cost'), 'не менше ніж', news.get('bound'))",
+          "Як це виглядає": "data: {\"stage\": \"waiting\"}\n\ndata: {\"stage\": \"search\", \"roster\": {…}, \"cost\": 231.0, \"bound\": 187.4, \"columns\": 1450, \"seconds\": 4.1}\n\ndata: {\"stage\": \"done\", \"roster\": {…}, \"cost\": 214.5, \"bound\": 209.8, \"columns\": 5120, \"seconds\": 25.4}"
+        },
+        "x-messages": [
+          {
+            "name": "waiting",
+            "description": "запит прийнято, розрахунок у черзі",
+            "schema": {
+              "$ref": "#/components/schemas/PlanWaiting"
+            }
+          },
+          {
+            "name": "search",
+            "description": "шукає вдалі місяці для кожного; потім choose: збирає з них графік",
+            "schema": {
+              "$ref": "#/components/schemas/PlanProgress"
+            }
+          },
+          {
+            "name": "done",
+            "description": "готово і збережено",
+            "schema": {
+              "$ref": "#/components/schemas/PlanDone"
+            }
+          },
+          {
+            "name": "impossible",
+            "description": "закріплене вручну порушує правила, треба відкріпити",
+            "schema": {
+              "$ref": "#/components/schemas/PlanImpossible"
+            }
+          },
+          {
+            "name": "conflict",
+            "description": "поки рахували, графік змінили; нового не збережено",
+            "schema": {
+              "$ref": "#/components/schemas/PlanConflict"
+            }
+          },
+          {
+            "name": "failed",
+            "description": "не вийшло, спробуйте ще раз",
+            "schema": {
+              "$ref": "#/components/schemas/PlanFailed"
+            }
+          }
+        ]
+      }
+    },
+    "/api/departments/{id}/substitutes": {
+      "get": {
+        "operationId": "substitutes",
+        "tags": [
+          "Графік"
+        ],
+        "summary": "Хто може вийти на зміну",
+        "security": [],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Адреса відділення: кінець посилання /d/…",
+            "schema": {
+              "type": "string"
+            },
+            "example": "V9k2pQxT7mLa"
+          },
+          {
+            "name": "group",
+            "in": "query",
+            "required": true,
+            "description": "Група",
+            "schema": {
+              "type": "string"
+            },
+            "example": "nurses"
+          },
+          {
+            "name": "day",
+            "in": "query",
+            "required": true,
+            "description": "День від 0",
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "example": 14
+          },
+          {
+            "name": "shift",
+            "in": "query",
+            "required": true,
+            "description": "1 день, 2 ніч",
+            "schema": {
+              "type": "integer",
+              "enum": [
+                1,
+                2
+              ]
+            },
+            "example": 1
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Уся група: спершу найкращі, потім ті, хто не може, з причиною.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Substitute"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/e404"
+          },
+          "429": {
+            "$ref": "#/components/responses/e429"
+          },
+          "422": {
+            "$ref": "#/components/responses/e422q"
+          }
+        }
+      }
+    },
+    "/api/departments/{id}/swaps": {
+      "get": {
+        "operationId": "swaps",
+        "tags": [
+          "Графік"
+        ],
+        "summary": "З ким помінятися зміною",
+        "description": "Години обох не зміняться, правил ніхто не порушить. Обмін робить правка swap.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Адреса відділення: кінець посилання /d/…",
+            "schema": {
+              "type": "string"
+            },
+            "example": "V9k2pQxT7mLa"
+          },
+          {
+            "name": "person",
+            "in": "query",
+            "required": true,
+            "description": "Хто хоче помінятися",
+            "schema": {
+              "type": "string"
+            },
+            "example": "n9"
+          },
+          {
+            "name": "day",
+            "in": "query",
+            "required": true,
+            "description": "Яку зміну віддає, день від 0",
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "example": 3
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "До 10 порад, спершу найкращі. Порожньо, якщо цього дня вихідний або мінятися ні з ким.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SwapWith"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/e404"
+          },
+          "429": {
+            "$ref": "#/components/responses/e429"
+          },
+          "422": {
+            "$ref": "#/components/responses/e422q"
+          }
+        }
+      }
+    },
+    "/api/views/{key}": {
+      "get": {
+        "operationId": "look",
+        "tags": [
+          "Для працівників"
+        ],
+        "summary": "Опублікований графік",
+        "description": "Такий самий опис, як у відділення, але без адреси, відсутностей і прохань.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "description": "Ключ для працівників: кінець посилання /v/…",
+            "schema": {
+              "type": "string"
+            },
+            "example": "b3XwYt8RqLz0NcVh"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Графік.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Department"
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/e404"
+          },
+          "429": {
+            "$ref": "#/components/responses/e429"
+          },
+          "422": {
+            "$ref": "#/components/responses/e422v"
+          }
+        }
+      }
+    },
+    "/api/departments/{id}/people/{person}.ics": {
+      "get": {
+        "operationId": "calendar",
+        "tags": [
+          "Файли"
+        ],
+        "summary": "Зміни людини для календаря",
+        "security": [],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Адреса відділення: кінець посилання /d/…",
+            "schema": {
+              "type": "string"
+            },
+            "example": "V9k2pQxT7mLa"
+          },
+          {
+            "name": "person",
+            "in": "path",
+            "required": true,
+            "description": "Працівник",
+            "schema": {
+              "type": "string"
+            },
+            "example": "n9"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Файл smena.ics. Час місцевий.",
+            "content": {
+              "text/calendar": {
+                "schema": {
+                  "type": "string"
+                },
+                "example": "BEGIN:VCALENDAR"
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/e429"
+          },
+          "404": {
+            "$ref": "#/components/responses/e404p"
+          }
+        }
+      }
+    },
+    "/api/departments/{id}/table.csv": {
+      "get": {
+        "operationId": "table",
+        "tags": [
+          "Файли"
+        ],
+        "summary": "Таблиця для Excel",
+        "security": [],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Адреса відділення: кінець посилання /d/…",
+            "schema": {
+              "type": "string"
+            },
+            "example": "V9k2pQxT7mLa"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Файл smena-РРРР-ММ.csv, розділювач крапка з комою.",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                },
+                "example": "Кардіологія;01.2027"
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/e429"
+          },
+          "404": {
+            "$ref": "#/components/responses/e404"
+          }
+        }
+      }
+    },
+    "/api/views/{key}/people/{person}.ics": {
+      "get": {
+        "operationId": "staffCalendar",
+        "tags": [
+          "Файли"
+        ],
+        "summary": "Зміни людини для календаря для працівників",
+        "security": [],
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "description": "Ключ для працівників: кінець посилання /v/…",
+            "schema": {
+              "type": "string"
+            },
+            "example": "b3XwYt8RqLz0NcVh"
+          },
+          {
+            "name": "person",
+            "in": "path",
+            "required": true,
+            "description": "Працівник",
+            "schema": {
+              "type": "string"
+            },
+            "example": "n9"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Файл smena.ics. Час місцевий.",
+            "content": {
+              "text/calendar": {
+                "schema": {
+                  "type": "string"
+                },
+                "example": "BEGIN:VCALENDAR"
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/e429"
+          },
+          "404": {
+            "$ref": "#/components/responses/e404p"
+          },
+          "422": {
+            "$ref": "#/components/responses/e422v"
+          }
+        }
+      }
+    },
+    "/api/views/{key}/table.csv": {
+      "get": {
+        "operationId": "staffTable",
+        "tags": [
+          "Файли"
+        ],
+        "summary": "Таблиця для Excel для працівників",
+        "security": [],
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "description": "Ключ для працівників: кінець посилання /v/…",
+            "schema": {
+              "type": "string"
+            },
+            "example": "b3XwYt8RqLz0NcVh"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Файл smena-РРРР-ММ.csv, розділювач крапка з комою.",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                },
+                "example": "Кардіологія;01.2027"
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/e429"
+          },
+          "404": {
+            "$ref": "#/components/responses/e404"
+          },
+          "422": {
+            "$ref": "#/components/responses/e422v"
+          }
+        }
+      }
+    },
+    "/healthz": {
+      "get": {
+        "operationId": "health",
+        "tags": [
+          "Сервер"
+        ],
+        "summary": "Чи працює сервер",
+        "description": "Для спостереження ззовні.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Відповідь ok.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                },
+                "example": "ok"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Error": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "type": "string",
+            "description": "Для людини",
+            "example": "Такого відділення немає або посилання змінили"
+          }
+        }
+      },
+      "Wrong": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/Error"
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "detail"
+            ],
+            "properties": {
+              "detail": {
+                "description": "Які поля не підходять",
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  }
+                ],
+                "example": "Unprocessable Content"
+              }
+            }
+          }
+        ]
+      },
+      "Person": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "group",
+          "share",
+          "senior"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Коротка назва, нею й користуйтеся в запитах",
+            "example": "n9"
+          },
+          "name": {
+            "type": "string",
+            "example": "Марія Коваленко"
+          },
+          "group": {
+            "type": "string",
+            "description": "Лікарі чи медсестри",
+            "example": "nurses"
+          },
+          "share": {
+            "type": "number",
+            "description": "Частка ставки",
+            "example": 1
+          },
+          "senior": {
+            "type": "boolean",
+            "description": "Може бути старшою зміни",
+            "example": true
+          }
+        }
+      },
+      "Absence": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "person",
+          "from",
+          "to",
+          "kind"
+        ],
+        "properties": {
+          "person": {
+            "type": "string",
+            "description": "Працівник",
+            "example": "n9"
+          },
+          "from": {
+            "type": "integer",
+            "description": "Перший день",
+            "example": 11
+          },
+          "to": {
+            "type": "integer",
+            "description": "Останній день",
+            "example": 13
+          },
+          "kind": {
+            "type": "string",
+            "description": "Хворіє чи у відпустці",
+            "example": "vacation",
+            "enum": [
+              "ill",
+              "vacation"
+            ]
+          }
+        }
+      },
+      "Wish": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "person",
+          "day",
+          "want"
+        ],
+        "properties": {
+          "person": {
+            "type": "string",
+            "description": "Працівник",
+            "example": "n9"
+          },
+          "day": {
+            "type": "integer",
+            "description": "День від 0",
+            "example": 3
+          },
+          "want": {
+            "type": "integer",
+            "description": "Чого просить на цей день",
+            "example": 0,
+            "enum": [
+              0,
+              1,
+              2
+            ]
+          }
+        }
+      },
+      "Doc": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "first",
+          "people",
+          "need",
+          "seniors",
+          "absences",
+          "wishes",
+          "roster",
+          "pins",
+          "published",
+          "result"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "Кардіологія"
+          },
+          "first": {
+            "type": "string",
+            "description": "Перше число місяця",
+            "example": "2027-01-01",
+            "format": "date"
+          },
+          "before": {
+            "type": "object",
+            "description": "Як люди працювали в останні дні минулого місяця",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "example": 1,
+                "enum": [
+                  0,
+                  1,
+                  2
+                ]
+              }
+            },
+            "example": {
+              "n9": [
+                1,
+                0,
+                2,
+                0,
+                0,
+                1,
+                1
+              ]
+            }
+          },
+          "people": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Person"
+            }
+          },
+          "need": {
+            "type": "object",
+            "description": "Скільки людей потрібно щодня: [удень, уночі] для кожної групи",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "example": 4
+                },
+                "minItems": 2,
+                "maxItems": 2
+              }
+            },
+            "example": {
+              "doctors": [
+                [
+                  2,
+                  1
+                ]
+              ],
+              "nurses": [
+                [
+                  4,
+                  2
+                ]
+              ]
+            }
+          },
+          "seniors": {
+            "type": "object",
+            "description": "Скільки старших має бути в кожній зміні",
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "example": {
+              "doctors": 0,
+              "nurses": 1
+            }
+          },
+          "absences": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Absence"
+            },
+            "description": "Хто відсутній. Для працівників порожньо"
+          },
+          "wishes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Wish"
+            },
+            "description": "Прохання. Для працівників порожньо"
+          },
+          "roster": {
+            "type": "object",
+            "description": "Графік: для кожного працівника його зміни за днями",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "example": 1,
+                "enum": [
+                  0,
+                  1,
+                  2
+                ]
+              }
+            },
+            "example": {
+              "n9": [
+                1,
+                0,
+                2,
+                0,
+                0,
+                1,
+                1
+              ]
+            }
+          },
+          "pins": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ],
+              "minItems": 2,
+              "maxItems": 2,
+              "example": [
+                "n9",
+                3
+              ]
+            },
+            "description": "Поставлено вручну: [працівник, день]. Алгоритм цього не змінює"
+          },
+          "published": {
+            "anyOf": [
+              {
+                "type": "object",
+                "description": "Опублікований графік. null, якщо його ще немає",
+                "additionalProperties": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "example": 1,
+                    "enum": [
+                      0,
+                      1,
+                      2
+                    ]
+                  }
+                },
+                "example": {
+                  "n9": [
+                    1,
+                    0,
+                    2,
+                    0,
+                    0,
+                    1,
+                    1
+                  ]
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "example": null
+          },
+          "shown": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "first",
+              "roster",
+              "absences",
+              "need"
+            ],
+            "properties": {
+              "first": {
+                "type": "string",
+                "description": "Перше число місяця",
+                "example": "2027-01-01",
+                "format": "date"
+              },
+              "roster": {
+                "type": "object",
+                "description": "Його графік",
+                "additionalProperties": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "example": 1,
+                    "enum": [
+                      0,
+                      1,
+                      2
+                    ]
+                  }
+                },
+                "example": {
+                  "n9": [
+                    1,
+                    0,
+                    2,
+                    0,
+                    0,
+                    1,
+                    1
+                  ]
+                }
+              },
+              "before": {
+                "type": "object",
+                "description": "Як люди працювали в останні дні минулого місяця",
+                "additionalProperties": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "example": 1,
+                    "enum": [
+                      0,
+                      1,
+                      2
+                    ]
+                  }
+                },
+                "example": {
+                  "n9": [
+                    1,
+                    0,
+                    2,
+                    0,
+                    0,
+                    1,
+                    1
+                  ]
+                }
+              },
+              "absences": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Absence"
+                }
+              },
+              "need": {
+                "type": "object",
+                "description": "Скільки людей потрібно щодня: [удень, уночі] для кожної групи",
+                "additionalProperties": {
+                  "type": "array",
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "example": 4
+                    },
+                    "minItems": 2,
+                    "maxItems": 2
+                  }
+                },
+                "example": {
+                  "doctors": [
+                    [
+                      2,
+                      1
+                    ]
+                  ],
+                  "nurses": [
+                    [
+                      4,
+                      2
+                    ]
+                  ]
+                }
+              }
+            },
+            "description": "Що зараз бачать працівники",
+            "example": {
+              "first": "2027-01-01",
+              "roster": {
+                "n9": [
+                  1,
+                  0,
+                  2,
+                  0,
+                  0,
+                  1,
+                  1
+                ]
+              },
+              "absences": [],
+              "need": {
+                "doctors": [
+                  [
+                    2,
+                    1
+                  ]
+                ],
+                "nurses": [
+                  [
+                    4,
+                    2
+                  ]
+                ]
+              }
+            }
+          },
+          "result": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "cost",
+                  "bound",
+                  "columns",
+                  "seconds",
+                  "mode"
+                ],
+                "properties": {
+                  "cost": {
+                    "type": "number",
+                    "description": "Незручності в балах, менше краще",
+                    "example": 214.5
+                  },
+                  "bound": {
+                    "type": "number",
+                    "description": "Доведено, що менше не буває",
+                    "example": 209.8
+                  },
+                  "columns": {
+                    "type": "integer",
+                    "description": "Скільки місяців для людей перебрано",
+                    "example": 5120
+                  },
+                  "seconds": {
+                    "type": "number",
+                    "description": "Скільки тривав розрахунок",
+                    "example": 25.4
+                  },
+                  "mode": {
+                    "type": "string",
+                    "example": "new",
+                    "enum": [
+                      "new",
+                      "repair"
+                    ]
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Чим закінчився останній розрахунок. null після ручних правок",
+            "example": null
+          }
+        }
+      },
+      "Review": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "broken",
+          "people",
+          "cover"
+        ],
+        "properties": {
+          "broken": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "person",
+                "day",
+                "text"
+              ],
+              "properties": {
+                "person": {
+                  "type": "string",
+                  "description": "Працівник",
+                  "example": "n9"
+                },
+                "day": {
+                  "type": "integer",
+                  "description": "День від 0",
+                  "example": 3
+                },
+                "text": {
+                  "type": "string",
+                  "description": "Яке правило порушено",
+                  "example": "денна зміна одразу після нічної"
+                }
+              }
+            },
+            "description": "Порушення"
+          },
+          "people": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "hours",
+                "norm",
+                "nights",
+                "fair_nights",
+                "weekends",
+                "fair_weekends",
+                "wishes",
+                "granted",
+                "changed"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "Працівник",
+                  "example": "n9"
+                },
+                "hours": {
+                  "type": "integer",
+                  "description": "Годин за місяць",
+                  "example": 156
+                },
+                "norm": {
+                  "type": "integer",
+                  "description": "Норма годин",
+                  "example": 160
+                },
+                "nights": {
+                  "type": "integer",
+                  "description": "Ночей",
+                  "example": 5
+                },
+                "fair_nights": {
+                  "type": "number",
+                  "description": "Скільки було б справедливо",
+                  "example": 5.2
+                },
+                "weekends": {
+                  "type": "integer",
+                  "description": "Робочих вихідних",
+                  "example": 2
+                },
+                "fair_weekends": {
+                  "type": "number",
+                  "example": 2.3
+                },
+                "wishes": {
+                  "type": "integer",
+                  "description": "Прохань",
+                  "example": 2
+                },
+                "granted": {
+                  "type": "integer",
+                  "description": "Виконано",
+                  "example": 2
+                },
+                "changed": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "description": "День від 0",
+                    "example": 3
+                  },
+                  "description": "Дні, змінені після публікації"
+                }
+              }
+            },
+            "description": "Години й навантаження кожного"
+          },
+          "cover": {
+            "type": "object",
+            "description": "Чи вистачає людей: для групи, дня і зміни [удень, уночі]",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Cover"
+                },
+                "minItems": 2,
+                "maxItems": 2
+              }
+            },
+            "example": {
+              "nurses": [
+                [
+                  {
+                    "have": 4,
+                    "need": 4,
+                    "senior": true
+                  },
+                  {
+                    "have": 1,
+                    "need": 2,
+                    "senior": true
+                  }
+                ]
+              ]
+            }
+          }
+        }
+      },
+      "Cover": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "have",
+          "need",
+          "senior"
+        ],
+        "properties": {
+          "have": {
+            "type": "integer",
+            "description": "Скільки є",
+            "example": 4
+          },
+          "need": {
+            "type": "integer",
+            "description": "Скільки потрібно",
+            "example": 4
+          },
+          "senior": {
+            "type": "boolean",
+            "description": "Старших досить",
+            "example": true
+          }
+        }
+      },
+      "Department": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "version",
+          "undo",
+          "doc",
+          "review"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Адреса відділення. Для працівників порожня",
+            "example": "V9k2pQxT7mLa"
+          },
+          "version": {
+            "type": "integer",
+            "description": "Номер версії, потрібен для правок",
+            "example": 1
+          },
+          "undo": {
+            "type": "boolean",
+            "description": "Є що скасувати",
+            "example": false
+          },
+          "doc": {
+            "$ref": "#/components/schemas/Doc"
+          },
+          "review": {
+            "$ref": "#/components/schemas/Review"
+          }
+        }
+      },
+      "Edit": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "version",
+          "change"
+        ],
+        "properties": {
+          "version": {
+            "type": "integer",
+            "description": "Версія, яку ви бачили",
+            "example": 1
+          },
+          "change": {
+            "description": "Одна правка, залежно від kind",
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "kind",
+                  "person",
+                  "day",
+                  "shift"
+                ],
+                "properties": {
+                  "kind": {
+                    "const": "shift",
+                    "type": "string",
+                    "example": "shift",
+                    "description": "Вид правки"
+                  },
+                  "person": {
+                    "type": "string",
+                    "description": "Працівник",
+                    "example": "n9"
+                  },
+                  "day": {
+                    "type": "integer",
+                    "description": "День від 0",
+                    "example": 3
+                  },
+                  "shift": {
+                    "type": "integer",
+                    "description": "0 вихідний, 1 день, 2 ніч",
+                    "example": 1,
+                    "enum": [
+                      0,
+                      1,
+                      2
+                    ]
+                  }
+                },
+                "title": "поставити зміну",
+                "description": "Або прибрати її: shift 0. Клітинка закріплюється, алгоритм її не змінить."
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "kind",
+                  "person",
+                  "day",
+                  "other",
+                  "to"
+                ],
+                "properties": {
+                  "kind": {
+                    "const": "swap",
+                    "type": "string",
+                    "example": "swap",
+                    "description": "Вид правки"
+                  },
+                  "person": {
+                    "type": "string",
+                    "description": "Працівник",
+                    "example": "n9"
+                  },
+                  "day": {
+                    "type": "integer",
+                    "description": "Яку зміну віддає",
+                    "example": 3
+                  },
+                  "other": {
+                    "type": "string",
+                    "description": "З ким",
+                    "example": "n9"
+                  },
+                  "to": {
+                    "type": "integer",
+                    "description": "Яку зміну бере",
+                    "example": 9
+                  }
+                },
+                "title": "обмін",
+                "description": "Двоє міняються змінами."
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "kind",
+                  "person",
+                  "day"
+                ],
+                "properties": {
+                  "kind": {
+                    "const": "unpin",
+                    "type": "string",
+                    "example": "unpin",
+                    "description": "Вид правки"
+                  },
+                  "person": {
+                    "type": "string",
+                    "description": "Працівник",
+                    "example": "n9"
+                  },
+                  "day": {
+                    "type": "integer",
+                    "description": "День від 0",
+                    "example": 3
+                  }
+                },
+                "title": "відкріпити",
+                "description": "Алгоритм знову може змінювати цей день."
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "kind",
+                  "person",
+                  "day",
+                  "to",
+                  "why"
+                ],
+                "properties": {
+                  "kind": {
+                    "const": "absence",
+                    "type": "string",
+                    "example": "absence",
+                    "description": "Вид правки"
+                  },
+                  "person": {
+                    "type": "string",
+                    "description": "Працівник",
+                    "example": "n9"
+                  },
+                  "day": {
+                    "type": "integer",
+                    "description": "Перший день",
+                    "example": 3
+                  },
+                  "to": {
+                    "type": "integer",
+                    "description": "Останній день",
+                    "example": 6
+                  },
+                  "why": {
+                    "type": "string",
+                    "description": "Хворіє чи відпустка",
+                    "example": "ill",
+                    "enum": [
+                      "ill",
+                      "vacation"
+                    ]
+                  }
+                },
+                "title": "відсутність",
+                "description": "Зміни за ці дні зникають, з’являються діри."
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "kind",
+                  "person",
+                  "day"
+                ],
+                "properties": {
+                  "kind": {
+                    "const": "return",
+                    "type": "string",
+                    "example": "return",
+                    "description": "Вид правки"
+                  },
+                  "person": {
+                    "type": "string",
+                    "description": "Працівник",
+                    "example": "n9"
+                  },
+                  "day": {
+                    "type": "integer",
+                    "description": "День від 0",
+                    "example": 3
+                  }
+                },
+                "title": "повернувся",
+                "description": "Прибирає відсутність, у яку входить цей день."
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "kind",
+                  "person",
+                  "day",
+                  "want"
+                ],
+                "properties": {
+                  "kind": {
+                    "const": "wish",
+                    "type": "string",
+                    "example": "wish",
+                    "description": "Вид правки"
+                  },
+                  "person": {
+                    "type": "string",
+                    "description": "Працівник",
+                    "example": "n9"
+                  },
+                  "day": {
+                    "type": "integer",
+                    "description": "День від 0",
+                    "example": 3
+                  },
+                  "want": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "description": "0 вихідний, 1 день, 2 ніч, null прибрати прохання",
+                    "example": 0,
+                    "enum": [
+                      0,
+                      1,
+                      2,
+                      null
+                    ]
+                  }
+                },
+                "title": "прохання",
+                "description": "Чого людина хоче цього дня."
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "kind",
+                  "group",
+                  "day",
+                  "shift",
+                  "count"
+                ],
+                "properties": {
+                  "kind": {
+                    "const": "need",
+                    "type": "string",
+                    "example": "need",
+                    "description": "Вид правки"
+                  },
+                  "group": {
+                    "type": "string",
+                    "example": "nurses"
+                  },
+                  "day": {
+                    "type": "integer",
+                    "description": "День від 0",
+                    "example": 3
+                  },
+                  "shift": {
+                    "type": "integer",
+                    "description": "1 день, 2 ніч",
+                    "example": 1,
+                    "enum": [
+                      1,
+                      2
+                    ]
+                  },
+                  "count": {
+                    "type": "integer",
+                    "example": 5,
+                    "minimum": 0,
+                    "maximum": 9
+                  }
+                },
+                "title": "скільки людей потрібно",
+                "description": ""
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "kind"
+                ],
+                "properties": {
+                  "kind": {
+                    "const": "publish",
+                    "type": "string",
+                    "example": "publish",
+                    "description": "Вид правки"
+                  }
+                },
+                "title": "опублікувати",
+                "description": "Тепер графік бачать працівники."
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "kind"
+                ],
+                "properties": {
+                  "kind": {
+                    "const": "clear",
+                    "type": "string",
+                    "example": "clear",
+                    "description": "Вид правки"
+                  }
+                },
+                "title": "очистити",
+                "description": "Прибирає всі зміни."
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "kind"
+                ],
+                "properties": {
+                  "kind": {
+                    "const": "undo",
+                    "type": "string",
+                    "example": "undo",
+                    "description": "Вид правки"
+                  }
+                },
+                "title": "скасувати",
+                "description": "Повертає попередню версію."
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "kind"
+                ],
+                "properties": {
+                  "kind": {
+                    "const": "next",
+                    "type": "string",
+                    "example": "next",
+                    "description": "Вид правки"
+                  }
+                },
+                "title": "наступний місяць",
+                "description": "Ті самі люди, порожній графік. Останні дні минулого місяця враховано."
+              }
+            ]
+          }
+        }
+      },
+      "Substitute": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "person",
+          "ok",
+          "why",
+          "notes",
+          "score",
+          "leads"
+        ],
+        "properties": {
+          "person": {
+            "type": "string",
+            "description": "Працівник",
+            "example": "n9"
+          },
+          "ok": {
+            "type": "boolean",
+            "description": "Може вийти",
+            "example": true
+          },
+          "why": {
+            "type": "string",
+            "description": "Чому ні",
+            "example": ""
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "example": "якраз за нормою"
+            },
+            "description": "Пояснення для людини"
+          },
+          "score": {
+            "type": "number",
+            "description": "Чим менше, тим краще",
+            "example": 0
+          },
+          "leads": {
+            "type": "boolean",
+            "description": "Закриє і брак старшої",
+            "example": false
+          }
+        }
+      },
+      "SwapWith": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "person",
+          "day",
+          "shift",
+          "notes",
+          "score"
+        ],
+        "properties": {
+          "person": {
+            "type": "string",
+            "description": "З ким",
+            "example": "n9"
+          },
+          "day": {
+            "type": "integer",
+            "description": "Його день",
+            "example": 9
+          },
+          "shift": {
+            "type": "integer",
+            "description": "Його зміна: 1 день, 2 ніч",
+            "example": 2,
+            "enum": [
+              1,
+              2
+            ]
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "example": "виконається прохання"
+            },
+            "description": "Пояснення для людини"
+          },
+          "score": {
+            "type": "number",
+            "description": "Чим менше, тим справедливіше",
+            "example": -3.5
+          }
+        }
+      },
+      "PlanWaiting": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "stage"
+        ],
+        "properties": {
+          "stage": {
+            "type": "string",
+            "description": "Етап",
+            "example": "waiting",
+            "enum": [
+              "waiting"
+            ]
+          }
+        }
+      },
+      "PlanProgress": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "stage",
+          "roster",
+          "cost",
+          "bound",
+          "columns",
+          "seconds"
+        ],
+        "properties": {
+          "stage": {
+            "type": "string",
+            "description": "Етап",
+            "example": "search",
+            "enum": [
+              "search",
+              "choose"
+            ]
+          },
+          "roster": {
+            "type": "object",
+            "description": "Графік, який є зараз",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "example": 1,
+                "enum": [
+                  0,
+                  1,
+                  2
+                ]
+              }
+            },
+            "example": {
+              "n9": [
+                1,
+                0,
+                2,
+                0,
+                0,
+                1,
+                1
+              ]
+            }
+          },
+          "cost": {
+            "type": "number",
+            "description": "Незручності в балах, менше краще",
+            "example": 231
+          },
+          "bound": {
+            "type": "number",
+            "description": "Доведено, що менше не буває",
+            "example": 209.8
+          },
+          "columns": {
+            "type": "integer",
+            "description": "Скільки місяців для людей перебрано",
+            "example": 4210
+          },
+          "seconds": {
+            "type": "number",
+            "description": "Скільки триває, секунди",
+            "example": 12.3
+          }
+        }
+      },
+      "PlanDone": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "stage",
+          "roster",
+          "cost",
+          "bound",
+          "columns",
+          "seconds"
+        ],
+        "properties": {
+          "stage": {
+            "type": "string",
+            "description": "Етап",
+            "example": "done",
+            "enum": [
+              "done"
+            ]
+          },
+          "roster": {
+            "type": "object",
+            "description": "Графік, який є зараз",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "example": 1,
+                "enum": [
+                  0,
+                  1,
+                  2
+                ]
+              }
+            },
+            "example": {
+              "n9": [
+                1,
+                0,
+                2,
+                0,
+                0,
+                1,
+                1
+              ]
+            }
+          },
+          "cost": {
+            "type": "number",
+            "description": "Незручності в балах, менше краще",
+            "example": 231
+          },
+          "bound": {
+            "type": "number",
+            "description": "Доведено, що менше не буває",
+            "example": 209.8
+          },
+          "columns": {
+            "type": "integer",
+            "description": "Скільки місяців для людей перебрано",
+            "example": 4210
+          },
+          "seconds": {
+            "type": "number",
+            "description": "Скільки триває, секунди",
+            "example": 12.3
+          }
+        }
+      },
+      "PlanImpossible": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "stage",
+          "person",
+          "seconds"
+        ],
+        "properties": {
+          "stage": {
+            "type": "string",
+            "description": "Етап",
+            "example": "impossible",
+            "enum": [
+              "impossible"
+            ]
+          },
+          "person": {
+            "type": "string",
+            "description": "Чиї закріплені зміни порушують правила",
+            "example": "n9"
+          },
+          "seconds": {
+            "type": "number",
+            "description": "Скільки триває, секунди",
+            "example": 12.3
+          }
+        }
+      },
+      "PlanConflict": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "stage"
+        ],
+        "properties": {
+          "stage": {
+            "type": "string",
+            "description": "Етап",
+            "example": "conflict",
+            "enum": [
+              "conflict"
+            ]
+          }
+        }
+      },
+      "PlanFailed": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "stage"
+        ],
+        "properties": {
+          "stage": {
+            "type": "string",
+            "description": "Етап",
+            "example": "failed",
+            "enum": [
+              "failed"
+            ]
+          },
+          "seconds": {
+            "type": "number",
+            "description": "Скільки триває, секунди",
+            "example": 12.3
+          }
+        }
+      }
+    },
+    "responses": {
+      "e404": {
+        "description": "Такого відділення немає, або ключ змінили.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "e404p": {
+        "description": "Немає такого відділення або працівника.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "e409": {
+        "description": "Графік уже змінили. Прочитайте його знову й повторіть з новою версією.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "e422": {
+        "description": "Так зробити не можна, причина в error. Якщо поля запиту хибні, відповідь у detail.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Wrong"
+            }
+          }
+        }
+      },
+      "e422q": {
+        "description": "Немає такої групи, працівника чи дня.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Wrong"
+            }
+          }
+        }
+      },
+      "e422v": {
+        "description": "Графік ще не опубліковано.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "e422m": {
+        "description": "mode може бути лише new або repair.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Wrong"
+            }
+          }
+        }
+      },
+      "e429": {
+        "description": "Забагато запитів. Зачекайте трохи.",
+        "content": {
+          "text/html": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "securitySchemes": {}
+  }
+}
