@@ -8,5 +8,5 @@ export default defineConfig({
   fullyParallel: true,
   workers: 3,
   forbidOnly: !!process.env.CI,
-  use: { baseURL: process.env.BASE_URL ?? 'http://localhost:8120', viewport: { width: 1280, height: 800 }, trace: 'retain-on-failure' },
+  use: { launchOptions: { args: ['--mute-audio'] }, baseURL: process.env.BASE_URL ?? 'http://localhost:8120', viewport: { width: 1280, height: 800 }, trace: 'retain-on-failure' },
 })

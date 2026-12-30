@@ -9,6 +9,6 @@ export default defineConfig({
   expect: { timeout: 15_000 },
   workers: 1,
   forbidOnly: !!process.env.CI,
-  use: { baseURL: `http://127.0.0.1:${port}`, viewport: { width: 1280, height: 800 }, trace: 'retain-on-failure', channel: process.env.CHANNEL },
+  use: { launchOptions: { args: ['--mute-audio'] }, baseURL: `http://127.0.0.1:${port}`, viewport: { width: 1280, height: 800 }, trace: 'retain-on-failure', channel: process.env.CHANNEL },
   webServer: { command: 'node pages.mjs', url: `http://127.0.0.1:${port}/smena/`, env: { PORT: port }, reuseExistingServer: !process.env.CI },
 })
