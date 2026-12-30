@@ -22,7 +22,7 @@ function example(schema) {
   return { array: s.items ? [example(s.items)] : [], object: {}, string: '', integer: 1, number: 1.5, boolean: true }[one(s.type)] ?? null
 }
 const names = { string: 'рядок', integer: 'ціле число', number: 'число', boolean: 'так або ні', array: 'список', object: 'об’єкт' }
-const kind = (s) => (s.enum ? s.enum.map((v) => JSON.stringify(v)).join(', ') : names[one(s.type)] ?? 'об’єкт') + ([s.type].flat().includes('null') || choice(s)?.some((v) => v.type === 'null') ? ' або null' : '')
+const kind = (s) => (s.const !== undefined ? JSON.stringify(s.const) : s.enum ? s.enum.map((v) => JSON.stringify(v)).join(', ') : names[one(s.type)] ?? 'об’єкт') + ([s.type].flat().includes('null') || choice(s)?.some((v) => v.type === 'null') ? ' або null' : '')
 /** What the value may be: one of several things. */
 function choice(s) { return s.oneOf ?? s.anyOf }
 
