@@ -1,1 +1,1 @@
-{"name":"smena-e2e","private":true,"type":"module","scripts":{"test":"playwright test"},"devDependencies":{"@playwright/test":"^1.66.1"}}
+{"name":"smena-e2e","private":true,"type":"module","scripts":{"test":"playwright test"},"devDependencies":{"@playwright/test":"^1.66.1","ajv":"^8.21.0","ajv-formats":"^3.0.1"}}

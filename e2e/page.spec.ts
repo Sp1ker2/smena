@@ -166,3 +166,16 @@ base('a wrong link says so; without Python the page tries again', async ({ page 
   await page.getByRole('button', { name: 'Спробувати ще раз' }).click()
   await put(page, 'n9', 3, 'KeyD')
 })
+
+// The page of the documentation asks if there is a server, and is refused: this is not a failure, so without the check of quietness.
+base('the description of the API is published too, and says that there is no server here', async ({ page }) => {
+  await page.goto('/smena/')
+  await page.getByRole('link', { name: 'API', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'API Зміна' })).toBeVisible()
+  await expect(page.locator('article')).not.toHaveCount(0)
+  await expect(page.getByText('Адреса: http://localhost:8120')).toBeVisible()
+  for (const width of [320, 1280]) {
+    await page.setViewportSize({ width, height: 800 })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), `${width}`).toBeLessThanOrEqual(width)
+  }
+})
