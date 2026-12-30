@@ -33,6 +33,14 @@ docker compose up -d --build --wait
 
 Сайт відкриється на http://localhost:8120.
 
+## API
+
+Усе, що робить сторінка, доступне й програмам: створити відділення, розставити зміни, скласти графік, забрати його в календар чи Excel.
+
+- [Документація](https://sp1ker2.github.io/smena/docs/) з прикладами на curl, JavaScript і Python.
+- [openapi.json](web/public/docs/openapi.json): опис для програм, OpenAPI 3.1.
+- У запущеній системі та сама сторінка (http://localhost:8120/docs/) надсилає запити просто з браузера.
+
 ## З чого зроблено
 
 Розрахунок і сервер: Python, numpy, scipy, FastAPI, SQLite. Сайт: Angular. У браузері Python працює через Pyodide.
